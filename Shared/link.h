@@ -186,7 +186,8 @@ public:
     FRIEND_TEST(SystemLinkTest, AsyncWriteCompleteWritesFinalData);
     FRIEND_TEST(SystemLinkTest, AsyncReadNotCompleteOnFinalData);
     FRIEND_TEST(CPUTest, LinkIODeschedulesToLinkLeavingIdle);
-    FRIEND_TEST(CPUTest, MemoryIODeschedulesToQueueLeavingIdle);
+    FRIEND_TEST(CPUTest, MemoryIODeschedulesToChannelLeavingIdle);
+    FRIEND_TEST(CPUTest, LinkIOCompletionReschedules);
 
 #endif
 

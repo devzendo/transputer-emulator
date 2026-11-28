@@ -1071,7 +1071,7 @@ void CPU::interpret(void) {
 										myMemory->setWord(W_POINTER(Wdesc), Creg);
 										myMemory->setWord(Breg, Wdesc);
 										InstCycles = 20;
-										SET_FLAGS(EmulatorState_DescheduleRequired);
+										SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 									} else {
 										// The out reached the rendezvous first
 										WORD32 ChanAddr = myMemory->getWord(W_POINTER(WorkSpace));
@@ -1096,7 +1096,7 @@ void CPU::interpret(void) {
 							// myLink->readComplete() will be called at the end of interpret(), data will be transferred
 							// to physical memory Creg[0..Areg], and when done this process (that we deschedule here)
 							// will be rescheduled.
-							SET_FLAGS(EmulatorState_LinkDescheduleRequired);
+							SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 						}
 					}
 					break;
@@ -1133,7 +1133,7 @@ void CPU::interpret(void) {
 										myMemory->setWord(W_POINTER(Wdesc), Creg);
 										myMemory->setWord(Breg, Wdesc);
 										InstCycles = 20;
-										SET_FLAGS(EmulatorState_DescheduleRequired);
+										SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 									} else {
 										WORD32 BufAddr = myMemory->getWord(W_POINTER(WorkSpace));
 										// The in reached the rendezvous first
@@ -1159,7 +1159,7 @@ void CPU::interpret(void) {
 							// to physical memory Creg[0..Areg], and when done this process (that we deschedule here)
 							// will be rescheduled.
 							logDebugF("Requesting deschedule of out process #%08X", Wdesc);
-							SET_FLAGS(EmulatorState_LinkDescheduleRequired);
+							SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 						}
 					}
 					break;
@@ -1201,7 +1201,7 @@ void CPU::interpret(void) {
 									myMemory->setByte(W_TEMP(Wdesc), (BYTE8)Areg & 0xff);
 									myMemory->setWord(W_POINTER(Wdesc), Wdesc_WPtr(Wdesc));
 									myMemory->setWord(Breg, Wdesc);
-									SET_FLAGS(EmulatorState_DescheduleRequired);
+									SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 								} else {
 									// The in got to the rendezvous first
 									myMemory->setByte(myMemory->getWord(W_POINTER(WorkSpace)), (BYTE8)Areg & 0xff);
@@ -1223,7 +1223,7 @@ void CPU::interpret(void) {
 							// myLink->writeComplete() will be called at the end of interpret(), data will be transferred
 							// to physical memory Wdesc[0], and when done this process (that we deschedule here)
 							// will be rescheduled.
-							SET_FLAGS(EmulatorState_LinkDescheduleRequired);
+							SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 						}
 					}
 					break;
@@ -1254,7 +1254,7 @@ void CPU::interpret(void) {
 									myMemory->setWord(W_TEMP(Wdesc),Areg);
 									myMemory->setWord(W_POINTER(Wdesc), Wdesc_WPtr(Wdesc));
 									myMemory->setWord(Breg, Wdesc);
-									SET_FLAGS(EmulatorState_DescheduleRequired);
+									SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 								} else {
 									// The inword got to the rendezvous first
 									myMemory->setWord(myMemory->getWord(W_POINTER(WorkSpace)), Areg);
@@ -1276,7 +1276,7 @@ void CPU::interpret(void) {
 							// myLink->writeComplete() will be called at the end of interpret(), data will be transferred
 							// to physical memory Wdesc[0..3], and when done this process (that we deschedule here)
 							// will be rescheduled.
-							SET_FLAGS(EmulatorState_LinkDescheduleRequired);
+							SET_FLAGS(EmulatorState_ChannelDescheduleRequired);
 						}
 					}
 					break;
@@ -2179,22 +2179,23 @@ void CPU::interpret(void) {
 	}
 
 	// New scheduler design:
-	// Distinguish between DescheduleRequired and LinkDescheduleRequired. The latter is set when a Link I/O causes a
-	// process to need descheduling. The former is for all other cases. Recall that a process is either the active
-	// process, or is on a hi/low ready process list or is held with a link during I/O (and will be presented back to
-	// the CPU when the I/O is complete).
-	// We need the distinction between DescheduleRequired and LinkDescheduleRequired due to the distinction between
-	// where the descheduled process goes: either on a ready process list, or held with a Link.
-	// In both cases, the IPtr needs storing in the Workspace, for restoration in the 'start new process' section, and
-	// the CPU is set to 'idle' (this may change if we find there's a process to run).
-	if (IS_FLAG_SET(EmulatorState_DescheduleRequired | EmulatorState_LinkDescheduleRequired)) {
+	// Distinguish between DescheduleRequired and ChannelDescheduleRequired. The latter is set when a channel or link
+	// I/O causes a process to need descheduling. The former is for all other cases. Recall that a process is either the
+	// active process, or is on a hi/low ready process list or is held with a channel/link during I/O (and will be
+	// presented back to the CPU when the I/O is complete).
+	// We need the distinction between DescheduleRequired and ChannelDescheduleRequired due to the distinction between
+	// where the descheduled process goes: either on a ready process list, or (already) held with a channel/link.
+	// In both cases, the IPtr needs storing in the Workspace, for restoration in the 'start new process' section; the
+	// link in the workspace needs setting to NotProcess_p, and the CPU is set to 'idle'. (This may change later in
+	// interpret() if we find there's a process to run).
+	if (IS_FLAG_SET(EmulatorState_DescheduleRequired | EmulatorState_ChannelDescheduleRequired)) {
 		myMemory->setWord(W_IPTR(Wdesc), IPtr);
+		// There's no process after this one now:
+		myMemory->setWord(W_LINK(Wdesc), NotProcess_p);
 		if (IS_FLAG_SET(EmulatorState_DescheduleRequired)) {
 			// Add process to the end of the relevant list, or form that list with it, if it is empty.
 			WORD32 *headPtr = /* TODO Wdesc_HiPriority(Wdesc) ? &HiHead :*/ &LoHead;
 			WORD32 *tailPtr = /* TODO Wdesc_HiPriority(Wdesc) ? &HiTail :*/ &LoTail;
-			// There's no process after this one:
-			myMemory->setWord(W_LINK(Wdesc), NotProcess_p);
 			// For now, the list is empty. TODO TDD the 'not empty' case.
 			*headPtr = Wdesc;
 			*tailPtr = Wdesc;
@@ -2213,7 +2214,8 @@ void CPU::interpret(void) {
 			// *tailPtr = Wdesc;
 			// TODO a test involving a high priority, regular descheduling
 		} else {
-			// This was a LinkDescheduleRequired, and the process is already held with the Link, so nothing to do here.
+			// This was a ChannelDescheduleRequired, and the process is already held with the channel or link,
+			// so nothing to do here.
 		}
 
 		// End-of-interrupt detection & restoration of the interrupted process.
@@ -2244,10 +2246,10 @@ void CPU::interpret(void) {
 	// We may now be idle. We may have processes becoming ready to run which will be determined by checking
 	// schedulables. Some instructions create new processes or schedule others so they set ScheduleWdesc. Also links may
 	// complete their I/O. In all these cases they get put on the relevant ready process list.
+	// CWG 10.4.3 Rescheduling after communication [my notes on adaptation to this emulator]
+	// "When a communication completes - either from an internal channel [ScheduleWdesc] or an external channel [the
+	// link reporting read/writeComplete()], the waiting process is placed on the end of the relevant scheduling list"
 	//
-	// TODO form list of schedulables from ScheduleWdesc and polling all the links. Run a lambda over any that are not
-	// NotProcess_p, adding it to the relevant list.
-	// Is a schedule required? Are any link read/write operations complete?
 	static WORD32 schedulables[9];
 	// 0 - instruction schedule
 	// 1 - link 0 read
@@ -2258,6 +2260,8 @@ void CPU::interpret(void) {
 	// 6 - link 2 write
 	// 7 - link 3 read
 	// 8 - link 3 write
+	// TODO I thought there was a difference between ScheduleWdesc being set, and a link I/O becoming complete, that
+	// needed some distinction... other than the diagnostic that's reported. What was it?
 	schedulables[0] = ScheduleWdesc;
 	for (int i = 0; i < 4; i++) {
 		schedulables[(i * 2) + 1] = myLinks[i]->readComplete();
@@ -2270,41 +2274,42 @@ void CPU::interpret(void) {
 			// TODO handle timer queue removal
 			// TODO if any of the links provide a high priority process, that causes an interrupt.
 			if (Wdesc_HiPriority(schedulable)) {
-				if (i == 0) {
-					logDebugF("Schedule required of HI process #%08X due to previous instruction", schedulable);
-				} else {
-					int linkno = (i-1) >> 1;
-					logDebugF("Schedule required of HI process #%08X: Link %d %s", schedulable, linkno, i & 0x01 ? "RD" : "WR");
-				}
-				// High priority, so schedulable = WPtr
-				// TODO find this in the Transputer Handbook
-				myMemory->setWord(W_LINK(schedulable), NotProcess_p);
-				if (HiHead == NotProcess_p) {
-					HiHead = schedulable;
-				} else {
-					myMemory->setWord(W_LINK(HiTail), schedulable);
-				}
-				HiTail = schedulable;
+				// TODO TDD THIS!
+				// if (i == 0) {
+				// 	logDebugF("Schedule required of HI process #%08X due to previous instruction", schedulable);
+				// } else {
+				// 	int linkno = (i-1) >> 1;
+				// 	logDebugF("Schedule required of HI process #%08X: Link %d %s", schedulable, linkno, i & 0x01 ? "RD" : "WR");
+				// }
+				// // High priority, so schedulable = WPtr (high priority clears the priority bit)
+				// // TODO find this in the Transputer Handbook
+				// myMemory->setWord(W_LINK(schedulable), NotProcess_p);
+				// if (HiHead == NotProcess_p) {
+				// 	HiHead = schedulable;
+				// } else {
+				// 	myMemory->setWord(W_LINK(HiTail), schedulable);
+				// }
+				// HiTail = schedulable;
 			} else {
-				WORD32 schedulable_ptr = Wdesc_WPtr(schedulable);
 				if (i == 0) {
-					logDebugF("Schedule required of LO process #%08X due to previous instruction", schedulable_ptr);
+					logDebugF("Schedule required of LO process #%08X due to previous instruction", schedulable);
 				} else {
 					int linkno = (i-1) >> 1;
-					logDebugF("Schedule required of LO process #%08X: Link %d %s", schedulable_ptr, linkno, i & 0x01 ? "RD" : "WR");
+					logDebugF("Schedule required of LO process #%08X: Link %d %s", schedulable, linkno, i & 0x01 ? "RD" : "WR");
 				}
-				// Low priority so schedulable is not WPtr (but schedulable_ptr is)
+				// Low priority so schedulable is not a pure WPtr as it has the low priority bit set.
 				logDebug("Setting the W_LINK of the process to NotProcess_p - it'll go at the end of the list");
 				myMemory->setWord(W_LINK(schedulable), NotProcess_p);
 				if (LoHead == NotProcess_p) {
 					logDebug("Empty LO list; Setting LoHead to the process");
-					LoHead = schedulable_ptr;
+					LoHead = schedulable;
 				} else {
-					logDebug("Not empty LO list, adding process to W_LINK of last in list");
-					myMemory->setWord(W_LINK(LoTail), schedulable_ptr);
+					// TODO TDD THIS!
+					// logDebug("Not empty LO list, adding process to W_LINK of last in list");
+					// myMemory->setWord(W_LINK(LoTail), schedulable);
 				}
 				logDebug("Setting LoTail to the process");
-				LoTail = schedulable_ptr;
+				LoTail = schedulable;
 			}
 		}
 	}
@@ -2317,7 +2322,7 @@ void CPU::interpret(void) {
 	// high priority processes could have completed I/O, so they would all be on the high priority process list, so are
 	// all to be run until the high priority list is empty (either all high priority processes ended, or all are on
 	// timers or link I/O - recall high priority processes don't timeslice on j/lend).
-
+	// TODO TDD
 
 
 	// Now find the best process to run, if we are idle:
@@ -2328,7 +2333,35 @@ void CPU::interpret(void) {
 	// start running that.
 	//
 	// Else we're genuinely idle - presumably only a single process that's awaiting link I/O.
-	// TODO we do need to guard interpretation against fetching and interpreting the next instruction if Wdesc == IdleProcess_p.
+	//
+	// CWG 10.1.1 Scheduling and the process queues
+	// "When the transputer requires a new process is required to run - because the previous process has either stopped
+	// (terminated unsuccessfully), ended (terminated successfully) or is waiting for communication - then the process
+	// at the front of the relevant priority process queue is restarted."
+	if (Wdesc == IdleProcess_p) {
+		WORD32 *headPtr = nullptr;
+		WORD32 *tailPtr = nullptr;
+		if (HiHead != NotProcess_p) {
+			logDebugF("Choosing first process 0x%08X from high priority queue", HiHead);
+			headPtr = &HiHead;
+			tailPtr = &HiTail;
+			// TODO TDD use the high queue
+			// TODO TDD multiple processes on queue, take the first
+		} else if (LoHead != NotProcess_p) {
+			logDebugF("Choosing first process 0x%08X from low priority queue", LoHead);
+			headPtr = &LoHead;
+			tailPtr = &LoTail;
+			// TODO TDD multiple processes on queue, take the first
+		} else {
+			// idle, no queue to consult
+		}
+		if (headPtr != nullptr) {
+			// for now only a single process, the only item on the queue
+			Wdesc = *headPtr;
+			*headPtr = *tailPtr = NotProcess_p;
+			// TODO TDD restore the IPtr!!
+		}
+	}
 
 
 

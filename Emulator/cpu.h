@@ -175,8 +175,9 @@ class CPU {
     FRIEND_TEST(CPUTest, InitialConditionsAfterBootWithStringOut);
     FRIEND_TEST(CPUTest, AdjustWorkspace);
     FRIEND_TEST(CPUTest, LinkIODeschedulesToLinkLeavingIdle);
-    FRIEND_TEST(CPUTest, MemoryIODeschedulesToQueueLeavingIdle);
+    FRIEND_TEST(CPUTest, MemoryIODeschedulesToChannelLeavingIdle);
     FRIEND_TEST(CPUTest, IdleDetection);
+    FRIEND_TEST(CPUTest, LinkIOCompletionReschedules);
 
 #endif
 

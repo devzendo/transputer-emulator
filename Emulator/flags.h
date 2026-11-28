@@ -138,14 +138,14 @@ extern WORD32 flags;
 #define EmulatorState_TimerInstruction 0x1000000
 #define EmulatorState_BreakpointInstruction 0x2000000
 #define EmulatorState_J0Break 0x4000000
-#define EmulatorState_LinkDescheduleRequired 0x8000000
+#define EmulatorState_ChannelDescheduleRequired 0x8000000
 
 #define EmulatorState_TVS       0x40000000
 #define EmulatorState_Terminate 0x80000000
 
 // Flag mask applied before each instruction, to reset some of the flags:
 #define FlagMask  (~(EmulatorState_DescheduleRequired | \
-                     EmulatorState_LinkDescheduleRequired | \
+                     EmulatorState_ChannelDescheduleRequired | \
                      EmulatorState_BadInstruction | \
                      EmulatorState_TimerInstruction | \
                      EmulatorState_QueueInstruction | \

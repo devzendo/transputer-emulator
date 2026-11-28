@@ -52,7 +52,7 @@ protected:
         logDebug("Link setup");
         myLinks[0] = new StubLink(0, false);
         myLinks[0]->initialise();
-        myLinks[1] = new StubLink(0, false);
+        myLinks[1] = new StubLink(1, false);
         myLinks[1]->initialise();
         // The links will have their debug flag set near when we need to investigate.
         myLinks[2] = nullptr;
@@ -300,10 +300,12 @@ TEST_F(CPUTest, LinkIODeschedulesToLinkLeavingIdle) {
     WORD32 processWdesc = 0x80000519; // After the boot and ajw.
     interpret_until(0x80000109); // just before the out
     // Ensure we can sense the stored IPtr later...
-	myMemory->setWord((processWdesc & WordMask) - 4, NotProcess_p);
-    //
+	myMemory->setWord(W_IPTR(processWdesc), NotProcess_p);
+    // Ensure we can sense the stored Link later...
+	myMemory->setWord(W_LINK(processWdesc), 0xDEADF00D);
+
     EXPECT_FALSE(IS_FLAG_SET(EmulatorState_DescheduleRequired));
-    EXPECT_FALSE(IS_FLAG_SET(EmulatorState_LinkDescheduleRequired));
+    EXPECT_FALSE(IS_FLAG_SET(EmulatorState_ChannelDescheduleRequired));
     EXPECT_EQ(myLinks[0]->m_send_registers.m_workspace_pointer, NotProcess_p); // The link has no workspace yet
     EXPECT_EQ(myCPU->Wdesc, processWdesc); // it'll soon be IdleProcess.p
 
@@ -311,11 +313,12 @@ TEST_F(CPUTest, LinkIODeschedulesToLinkLeavingIdle) {
     myCPU->DumpRegs(LOGLEVEL_DEBUG);
     myCPU->DumpQueueRegs(LOGLEVEL_DEBUG);
 	EXPECT_EQ(myMemory->getWord(W_IPTR(processWdesc)), 0x8000010A); // The IPtr is stored in the workspace
+	EXPECT_EQ(myMemory->getWord(W_LINK(processWdesc)), NotProcess_p); // There's no next workspace when stored
 
     EXPECT_EQ(myCPU->IPtr, 0x8000010A);
     EXPECT_FALSE(IS_FLAG_SET(EmulatorState_DescheduleRequired)); // This is set by out, and will be cleared at the
     // top of the interpret function.
-    EXPECT_TRUE(IS_FLAG_SET(EmulatorState_LinkDescheduleRequired)); // Same, but it has been set during interpret.
+    EXPECT_TRUE(IS_FLAG_SET(EmulatorState_ChannelDescheduleRequired)); // Same, but it has been set during interpret.
     EXPECT_EQ(myCPU->Wdesc, IdleProcess_p);
     EXPECT_EQ(myCPU->HiHead, NotProcess_p); // It's a low priority process.
     EXPECT_EQ(myCPU->HiTail, 0xDEADF00D);
@@ -325,15 +328,18 @@ TEST_F(CPUTest, LinkIODeschedulesToLinkLeavingIdle) {
     EXPECT_EQ(myLinks[0]->m_send_registers.m_workspace_pointer, processWdesc); // The link has the workspace.
 }
 
-TEST_F(CPUTest, MemoryIODeschedulesToQueueLeavingIdle) {
+TEST_F(CPUTest, MemoryIODeschedulesToChannelLeavingIdle) {
     boot_with_string_out_to_memory();
     WORD32 processWdesc = 0x8000051D; // After the boot and ajw.
     interpret_until(0x8000010C); // just before the out
     logDebug("^^^ just before the out vvv prepping the IPtr save area for later test");
     // Ensure we can sense the stored IPtr later...
-    myMemory->setWord((processWdesc & WordMask) - 4, NotProcess_p);
-    //
+    myMemory->setWord(W_IPTR(processWdesc), NotProcess_p);
+    // Ensure we can sense the stored Link later...
+    myMemory->setWord(W_LINK(processWdesc), 0xDEADF00D);
+
     EXPECT_FALSE(IS_FLAG_SET(EmulatorState_DescheduleRequired));
+    EXPECT_FALSE(IS_FLAG_SET(EmulatorState_ChannelDescheduleRequired));
     EXPECT_EQ(myLinks[0]->m_send_registers.m_workspace_pointer, NotProcess_p); // The link has no workspace
     EXPECT_EQ(myCPU->Wdesc, processWdesc); // it'll soon be IdleProcess.p
     logDebug("vvvv running the out");
@@ -342,21 +348,21 @@ TEST_F(CPUTest, MemoryIODeschedulesToQueueLeavingIdle) {
     myCPU->DumpQueueRegs(LOGLEVEL_DEBUG);
     EXPECT_EQ(myMemory->getWord(W_IPTR(processWdesc)), 0x8000010D); // The IPtr is stored in the workspace
     EXPECT_EQ(myMemory->getWord(W_POINTER(processWdesc)), 0x8000010F); // The buffer addr is stored in the workspace
+	EXPECT_EQ(myMemory->getWord(W_LINK(processWdesc)), NotProcess_p); // There's no next workspace when stored
     EXPECT_EQ(myMemory->getWord(0x8000011B), processWdesc); // The channel holds the workspace
-    EXPECT_EQ(myCPU->IPtr, 0x8000010D); // But is it? The CPU should be idle as there's only this one process, and it's queued.
-    EXPECT_TRUE(IS_FLAG_SET(EmulatorState_DescheduleRequired)); // This is set by out, and cleared at the top of
-    // interpret()
+    EXPECT_EQ(myCPU->IPtr, 0x8000010D); // Doesn't matter - the CPU is idle as there's only this one process, and it's with the channel.
+    EXPECT_FALSE(IS_FLAG_SET(EmulatorState_DescheduleRequired));
+    EXPECT_TRUE(IS_FLAG_SET(EmulatorState_ChannelDescheduleRequired));
     EXPECT_EQ(myCPU->HiHead, NotProcess_p); // It's a low priority process, so this is as setup leaves it.
     EXPECT_EQ(myCPU->HiTail, 0xDEADF00D); // As _emulate_prologue initialises it.
-    EXPECT_EQ(myCPU->LoHead, processWdesc); // The process is placed at the sole entry in this list, and the CPU is idle.
-    EXPECT_EQ(myCPU->LoTail, processWdesc);
-    EXPECT_EQ(myMemory->getWord(W_LINK(processWdesc)), NotProcess_p); // No next process after this.
-    EXPECT_EQ(myCPU->Wdesc, IdleProcess_p);
+    EXPECT_EQ(myCPU->LoHead, NotProcess_p); // The process is placed in the channel word, not on the queue
+    EXPECT_EQ(myCPU->LoTail, 0xDEADF00D);
+    EXPECT_EQ(myCPU->Wdesc, IdleProcess_p); // As the 'deschedule' set it.
     EXPECT_EQ(myLinks[0]->m_send_registers.m_workspace_pointer, NotProcess_p); // The link still has no workspace
 }
 
 TEST_F(CPUTest, IdleDetection) {
-    // As previous test, a single low priority process, does an out, so is on the link. Keep calling interpret(),
+    // As previous test, a single low priority process, does an out, so is on the queue. Keep calling interpret(),
     // observe IPtr does not change, and Wdesc is still IdleProcess_p.
     boot_with_string_out_to_memory();
     interpret_until(0x8000010D); // just after the out (at the ldc 42)
@@ -368,9 +374,35 @@ TEST_F(CPUTest, IdleDetection) {
     }
 }
 
+TEST_F(CPUTest, LinkIOCompletionReschedules) {
+    // As in LinkIODeschedulesToLinkLeavingIdle, but we rejoin the action after the out, then complete the link I/O.
+    boot_with_string_out_to_link();
+    WORD32 processWdesc = 0x80000519; // After the boot and ajw.
+    interpret_until(0x8000010A); // just after the out (the ldc 42)
+
+    // Now we're idle. Stay idle until completion.
+    EXPECT_EQ(myCPU->Wdesc, IdleProcess_p);
+    do {
+        logDebug("Expecting this interpret() to report Idle...");
+        myCPU->interpret();
+    } while (myLinks[0]->m_send_registers.m_length != 0);
+
+    EXPECT_EQ(myCPU->HiHead, NotProcess_p); // It's a low priority process.
+    EXPECT_EQ(myCPU->HiTail, 0xDEADF00D);
+    EXPECT_EQ(myCPU->LoHead, NotProcess_p); // The list is empty
+    EXPECT_EQ(myCPU->LoTail, NotProcess_p); // Notably, emptying the list after it's first population clears this.
+    EXPECT_EQ(myMemory->getWord(W_LINK(processWdesc)), NotProcess_p); // This process is active, and there's no next.
+    EXPECT_EQ(myCPU->Wdesc, processWdesc); // The process has been restored.
+    EXPECT_EQ(myCPU->IPtr, 0x8000010A); // The ldc 42 after the out
+    // Just for completeness, the link is quiescent:
+    EXPECT_EQ(myLinks[0]->m_send_registers.m_workspace_pointer, NotProcess_p);
+    EXPECT_EQ(myLinks[0]->m_send_registers.m_length, 0);
+    EXPECT_EQ(myLinks[0]->m_send_registers.m_data_pointer, nullptr);
+}
+
 
 // TODO tests...
-// Deschedule requested when idle?
+// Deschedule requested when idle? [what did i mean by this, how could this occur?]
 //
 // Out to memory channel, but the in reaches the rendezvous first.
 //

@@ -46,6 +46,7 @@ void SystemLink::readDataAsync(WORD32 workspacePointer, BYTE8* dataPointer, WORD
 WORD32 SystemLink::writeComplete() {
     if (m_send_registers.m_workspace_pointer == NotProcess_p || !writeAvailable()) {
         // TODO optimise for multiple bytes? loop?
+        logDebugF("Link %d idle or has no write availability", myLinkNo);
         return NotProcess_p;
     }
     logDebugF("Link %d sending next data", myLinkNo);
@@ -72,6 +73,7 @@ WORD32 SystemLink::writeComplete() {
         // This process will get rescheduled by the CPU - but that's not the concern of this link engine, it just
         // informs the CPU which process is now due to be rescheduled.
     }
+    logDebugF("Link %d not yet finished sending", myLinkNo);
     return NotProcess_p;
 }
 
