@@ -25,7 +25,7 @@ Due to lack of compatible TPM hardware, I cannot build on Windows 11 or later; b
 priority for me.
 
 ## Project Status
-Last changes in November 2026.
+Last changes in December 2026.
 
 First release 0.0.1 Midsummer 2019 (13 June 2019) as part of Parachute 0.0.1.
 
@@ -95,7 +95,7 @@ Another hiatus from Dec 2025 to Mar 2026.
 * The Pi Pico emulator supports two USB CDC ports, one for its Link 0, one for diagnostic output. Its Link 1 is a
   slow bit-banged GPIO link. 
 * Boot protocol executed over any link.
-* Low priority scheduler improvements; high priority is out of scope for this release.
+* Low priority scheduler rewritten with tests; high priority may be out of scope for this release.
 * Bugfix: protocol handler - open file - was inadvertantly broken on some
   platforms.
 * Bugfix: IServer's stdin/stdout/stderr streams are now initialised as text, not binary streams. This unfortunately
