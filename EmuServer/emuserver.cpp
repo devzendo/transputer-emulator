@@ -395,6 +395,10 @@ int main(int argc, char *argv[]) {
     inMemoryLinkFactory = new InMemoryLinkFactory(1, 0);
     myLink = inMemoryLinkFactory->linkA();
     cpuLink = inMemoryLinkFactory->linkB();
+	if (debugLinkRaw) {
+		myLink->setDebug(true);
+		cpuLink->setDebug(true);
+	}
     // The CPU will initialise its link during the initialise call. The IServer side needs its own initialisation.
     try {
         myLink->initialise();
