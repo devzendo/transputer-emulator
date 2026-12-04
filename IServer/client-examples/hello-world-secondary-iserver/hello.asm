@@ -43,22 +43,28 @@ _M1:
 ; is longer, this function could issue several frames for each segment. A future version could..
 ; If the string is empty, no frame is emitted.
 putConsolePString:
-	PCPS_WLEN       EQU 2
+	PCPS_WLEN       EQU 4
 
-	PPS_STRINGADDR  EQU 0
-	PPS_STRINGLEN   EQU 1
+    PPS_UNUSED      EQU 0 ; used by outbyte
+	PPS_STRINGADDR  EQU 1
+	PPS_STRINGLEN   EQU 2
+	PPS_RESPONSE    EQU 3
 
 	ajw     -PCPS_WLEN
 
 	; Workspace following call here...
-	; 5 => (old c)
-	; 4 => (old b)
-	; 3 => (which is old a, the string address, which we want)
-	; 2 => (the return address)
-	; 1 => PPS_STRINGLEN
-	; 0 => PPS_STRINGADDR
+	; -2 => used by out
+	; -1 => used by out
+	; 0 => used by outbyte
+	; 1 => PPS_STRINGADDR
+	; 2 => PPS_STRINGLEN
+	; 3 => PPS_RESPONSE
+	; 4 => (the return address)
+	; 5 => (old a, the string address, which we want)
+	; 6 => (old b)
+	; 7 => (old c, the link channel)
 	; get the old areg (string address) off the return stack
-	WS_STR_ADDR EQU 0x03
+	WS_STR_ADDR EQU 0x05
 
 	ldl     WS_STR_ADDR
 	; (a=string address)
@@ -66,7 +72,7 @@ putConsolePString:
 	; Store the string pointer for later
 	dup
 	; (a=string address, b=string address)
-	stl     PPS_STRINGADDR   ; TODO don't need a separate WS element for this, it's at 0x03
+	stl     PPS_STRINGADDR   ; TODO don't really need a separate WS element for this, it's at 0x04?
 	; (a=string address)
 
 	call    strlen
@@ -119,14 +125,11 @@ putConsolePString:
 	out
 	; ()
 
-	; Read (and ignore) IServer response into PPS_STRINGLEN
-    ldlp    PPS_STRINGLEN
-    ; (a=&PPS_STRINGLEN)
-    ldc     LINK0_INPUT
-    ; (a=link0 b=&PPS_STRINGLEN)
-    ldc     4
-    ; (a=len=4 b=link0 c=&PPS_STRINGLEN)
-    in
+	; Read response word but ignore it
+	ldlp    PPS_RESPONSE
+	ldc     LINK0_INPUT
+	ldc     4
+	in
 
 	ajw     PCPS_WLEN
 	ret
@@ -135,10 +138,12 @@ putConsolePString:
 ; (a=short word): ()
 outshort0:
 	; Workspace following call here...
-	; 3 => (old c)
+	; -2 => used by out
+	; -1 => used by out
+	; 0 => ret Iptr/used by outbyte (not out)
+	; 1 => WSOS0_WORD, the short to output which we want
 	; 2 => (old b)
-	; 1 => (old a=short word)
-	; 0 => (the return address)
+	; 3 => (old c)
 	WSOS0_WORD EQU 0x01
 
 	ldc     LINK0_OUTPUT
@@ -189,18 +194,22 @@ _sl_end:
 	ret
 
 terminateIServer:
-	TIS_WLEN        EQU 1
+	TIS_WLEN        EQU 2
 
-	TIS_RESPONSE    EQU 0
+    TIS_UNUSED      EQU 0 ; used by outbyte/outword
+	TIS_RESPONSE    EQU 1
 
 	ajw     -TIS_WLEN
 
 	; Workspace following call here...
-	; 4 => (old c)
-	; 3 => (old b)
-	; 2 => (which is old a, the string address, which we want)
-	; 1 => (the return address)
-	; 0 => TIS_RESPONSE
+	; -2 => used by out
+	; -1 => used by out
+	; 0 => used by outbyte
+	; 1 => TIS_RESPONSE
+	; 2 => (the return address)
+	; 3 => (old a)
+	; 4 => (old b)
+	; 5 => (old c)
 
 	; Frame length is 2 bytes (a short), then the data for the frame itself:
 	; 1 byte for frame type (REQ_PUTS)
