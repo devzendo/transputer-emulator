@@ -27,6 +27,7 @@ Boot::~Boot() = default;
 
 bool Boot::initialise(Memory *memory, Link *links[4]) {
     myBootLen = 0;
+    myBootLinkNumber = -1;
     myMemory = memory;
     for (int i = 0; i < 4; i++) {
         myLinks[i] = links[i];
@@ -38,6 +39,10 @@ BYTE8 Boot::bootLen() {
     return myBootLen;
 }
 
+int Boot::bootLinkNumber() {
+    return myBootLinkNumber;
+}
+
 // See TTH, p53
 // Transputer Instruction Set - Appendix ("start") states that the first link to receive a
 // byte handles the boot/peek/poke protocol, and that the links are polled in a
@@ -47,8 +52,8 @@ BYTE8 Boot::bootLen() {
 // analyse 'pin'.
 void Boot::start() {
     // TODO make use of multiple links, later. Return the link that booted, it'll go in CReg.
-	int linkNo = 0;
-	Link *bootLink = myLinks[linkNo];
+    myBootLinkNumber = 0;
+	Link *bootLink = myLinks[myBootLinkNumber];
 
     myBootLen = 0;
     BYTE8 ctrl = 0;
@@ -83,7 +88,7 @@ void Boot::start() {
                         }
                         bootLink->writeWord(value);
                     } catch (exception &e) {
-                        logFatalF("I/O failure on link %d during boot-peek: %s", linkNo, e.what());
+                        logFatalF("I/O failure on link %d during boot-peek: %s", myBootLinkNumber, e.what());
                         exit(1);
                     }
                     break;
@@ -100,7 +105,7 @@ void Boot::start() {
                             logWarnF("Boot-poke requested write to bad address %08X value %08X", addr, value);
                         }
                     } catch (exception &e) {
-                        logFatalF("I/O failure on link %d during boot-poke: %s", linkNo, e.what());
+                        logFatalF("I/O failure on link %d during boot-poke: %s", myBootLinkNumber, e.what());
                         exit(1);
                     }
                     break;
@@ -118,13 +123,13 @@ void Boot::start() {
                             myMemory->setByte(addr++, value);
                         }
                     } catch (exception &e) {
-                        logFatalF("I/O failure on link %d during bootstrap: %s", linkNo, e.what());
+                        logFatalF("I/O failure on link %d during bootstrap: %s", myBootLinkNumber, e.what());
                         exit(1);
                     }
                     break;
             }
         } catch (exception &e) {
-            logFatalF("Boot failed to read control byte from link %d: %s", linkNo, e.what());
+            logFatalF("Boot failed to read control byte from link %d: %s", myBootLinkNumber, e.what());
             exit(1);
         }
     } while (ctrl <= 1);

@@ -29,11 +29,13 @@ public:
     bool initialise(Memory *memory, Link *links[4]);
     void start();
     BYTE8 bootLen();
+    int bootLinkNumber();
     ~Boot();
 private:
     Memory *myMemory{};
     Link *myLinks[4]{};
     BYTE8 myBootLen{};
+    int myBootLinkNumber{};
 };
 
 

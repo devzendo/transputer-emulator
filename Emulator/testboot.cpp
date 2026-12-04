@@ -134,6 +134,38 @@ protected:
         myControlLinks[0]->writeByte(0xAD);
         logDebug("Boot loop should be ended now");
     }
+
+    void bootFromLink(int linkNo) {
+        setupDone.store(true, std::memory_order_release);
+        startBoot();
+
+        int boot_length = 7;
+        myControlLinks[linkNo]->writeByte(boot_length);
+        myControlLinks[linkNo]->writeByte(0x00);
+        myControlLinks[linkNo]->writeByte(0x01);
+        myControlLinks[linkNo]->writeByte(0x02);
+        myControlLinks[linkNo]->writeByte(0x03);
+        myControlLinks[linkNo]->writeByte(0x04);
+        myControlLinks[linkNo]->writeByte(0x05);
+        myControlLinks[linkNo]->writeByte(0x06);
+
+        littleSleep();
+        waitUntilEndOfBoot();
+
+        // The boot loop will have terminated.
+        EXPECT_EQ(myMemory->getByte(MemStart + 0), 0x00);
+        EXPECT_EQ(myMemory->getByte(MemStart + 1), 0x01);
+        EXPECT_EQ(myMemory->getByte(MemStart + 2), 0x02);
+        EXPECT_EQ(myMemory->getByte(MemStart + 3), 0x03);
+        EXPECT_EQ(myMemory->getByte(MemStart + 4), 0x04);
+        EXPECT_EQ(myMemory->getByte(MemStart + 5), 0x05);
+        EXPECT_EQ(myMemory->getByte(MemStart + 6), 0x06);
+
+        EXPECT_EQ(myMemory->getByte(MemStart + 7), 0x00);
+
+        EXPECT_EQ(myBoot->bootLen(), 7);
+        EXPECT_EQ(myBoot->bootLinkNumber(), linkNo);
+    }
 };
 
 // For characterising the initial code lifted out of main, we only use Link0.
@@ -214,6 +246,7 @@ TEST_F(PeekPokeBootTest, InitialConditions) {
 
     setupDone.store(true, std::memory_order_release);
     startBoot();
+    EXPECT_EQ(myBoot->bootLinkNumber(), -1);
     logDebug("Terminating boot loop");
 
     terminateBootLoop(); // sends a minimum 2-byte boot file
@@ -225,35 +258,8 @@ TEST_F(PeekPokeBootTest, InitialConditions) {
     EXPECT_EQ(bootLen.load(), 2);
 }
 
-TEST_F(PeekPokeBootTest, BootIt) {
-    setupDone.store(true, std::memory_order_release);
-    startBoot();
-
-    int boot_length = 7;
-    myControlLinks[0]->writeByte(boot_length);
-    myControlLinks[0]->writeByte(0x00);
-    myControlLinks[0]->writeByte(0x01);
-    myControlLinks[0]->writeByte(0x02);
-    myControlLinks[0]->writeByte(0x03);
-    myControlLinks[0]->writeByte(0x04);
-    myControlLinks[0]->writeByte(0x05);
-    myControlLinks[0]->writeByte(0x06);
-
-    littleSleep();
-    waitUntilEndOfBoot();
-
-    // The boot loop will have terminated.
-    EXPECT_EQ(myMemory->getByte(MemStart + 0), 0x00);
-    EXPECT_EQ(myMemory->getByte(MemStart + 1), 0x01);
-    EXPECT_EQ(myMemory->getByte(MemStart + 2), 0x02);
-    EXPECT_EQ(myMemory->getByte(MemStart + 3), 0x03);
-    EXPECT_EQ(myMemory->getByte(MemStart + 4), 0x04);
-    EXPECT_EQ(myMemory->getByte(MemStart + 5), 0x05);
-    EXPECT_EQ(myMemory->getByte(MemStart + 6), 0x06);
-
-    EXPECT_EQ(myMemory->getByte(MemStart + 7), 0x00);
-
-    EXPECT_EQ(myBoot->bootLen(), 7);
+TEST_F(PeekPokeBootTest, BootItFromLink0) {
+    bootFromLink(0);
 }
 
 TEST_F(PeekPokeBootTest, BootTerminated) {
