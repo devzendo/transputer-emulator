@@ -66,9 +66,8 @@ inline WORD32 W_LINK(WORD32 x) {
 	return Wdesc_WPtr(x) - 8;
 }
 
-// During communication deschedule, or during an alt,
-// this holds the address of the channel. During alt, it holds
-// the alternation state. These two are synonymous.
+// During communication deschedule this holds the address of the buffer.
+// During alt, it holds the alternation state. These two are synonymous.
 inline WORD32 W_POINTER(WORD32 x) {
 	return Wdesc_WPtr(x) - 12;
 }

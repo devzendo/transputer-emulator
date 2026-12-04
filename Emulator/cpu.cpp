@@ -2189,10 +2189,13 @@ void CPU::interpret(void) {
 	// link in the workspace needs setting to NotProcess_p, and the CPU is set to 'idle'. (This may change later in
 	// interpret() if we find there's a process to run).
 	if (IS_FLAG_SET(EmulatorState_DescheduleRequired | EmulatorState_ChannelDescheduleRequired)) {
+		logDebug("Descheduling...");
+		SET_FLAGS(EmulatorState_QueueInstruction);
 		myMemory->setWord(W_IPTR(Wdesc), IPtr);
 		// There's no process after this one now:
 		myMemory->setWord(W_LINK(Wdesc), NotProcess_p);
 		if (IS_FLAG_SET(EmulatorState_DescheduleRequired)) {
+			logDebug("Descheduling (adding process to list)");
 			// Add process to the end of the relevant list, or form that list with it, if it is empty.
 			WORD32 *headPtr = /* TODO Wdesc_HiPriority(Wdesc) ? &HiHead :*/ &LoHead;
 			WORD32 *tailPtr = /* TODO Wdesc_HiPriority(Wdesc) ? &HiTail :*/ &LoTail;
@@ -2214,6 +2217,7 @@ void CPU::interpret(void) {
 			// *tailPtr = Wdesc;
 			// TODO a test involving a high priority, regular descheduling
 		} else {
+			logDebug("Descheduling (link or channel)");
 			// This was a ChannelDescheduleRequired, and the process is already held with the channel or link,
 			// so nothing to do here.
 		}
@@ -2238,7 +2242,6 @@ void CPU::interpret(void) {
 
 		// TODO need to TDD these...
 		LoClockLastQuantumExpiry = LoClock;
-		SET_FLAGS(EmulatorState_QueueInstruction);
 		CLEAR_FLAGS(EmulatorState_DeschedulePending); // TODO need to TDD this
 	}
 
@@ -2275,12 +2278,12 @@ void CPU::interpret(void) {
 			// TODO if any of the links provide a high priority process, that causes an interrupt.
 			if (Wdesc_HiPriority(schedulable)) {
 				// TODO TDD THIS!
-				// if (i == 0) {
-				// 	logDebugF("Schedule required of HI process #%08X due to previous instruction", schedulable);
-				// } else {
-				// 	int linkno = (i-1) >> 1;
-				// 	logDebugF("Schedule required of HI process #%08X: Link %d %s", schedulable, linkno, i & 0x01 ? "RD" : "WR");
-				// }
+				if (i == 0) {
+					logDebugF("Schedule required of HI process #%08X due to previous instruction", schedulable);
+				} else {
+					int linkno = (i-1) >> 1;
+					logDebugF("Schedule required of HI process #%08X: Link %d %s", schedulable, linkno, i & 0x01 ? "RD" : "WR");
+				}
 				// // High priority, so schedulable = WPtr (high priority clears the priority bit)
 				// // TODO find this in the Transputer Handbook
 				// myMemory->setWord(W_LINK(schedulable), NotProcess_p);
@@ -2353,11 +2356,14 @@ void CPU::interpret(void) {
 			tailPtr = &LoTail;
 			// TODO TDD multiple processes on queue, take the first
 		} else {
+			logDebug("Both queues are empty; staying idle");
 			// idle, no queue to consult
 		}
 		if (headPtr != nullptr) {
+			SET_FLAGS(EmulatorState_QueueInstruction);
 			// for now only a single process, the only item on the queue
 			Wdesc = *headPtr;
+			logDebugF("Active process is now 0x%08X", Wdesc);
 			*headPtr = *tailPtr = NotProcess_p;
 			// TODO TDD restore the IPtr!!
 		}
@@ -2456,6 +2462,7 @@ void CPU::interpret(void) {
 	// Check quantum expiry. If we're running a low priority 
 	// process, check to see if it has had its quantum, and 
 	// if so, set the DeschedulePending flag.
+	// TODO should these quantum expiry clocks get reset when a low priority process is scheduled in, above?
 	if (! Wdesc_HiPriority(Wdesc)) {
 		if (LoClock >= (LoClockLastQuantumExpiry + MaxQuantum)) {
 			SET_FLAGS((EmulatorState_DeschedulePending|EmulatorState_TimerInstruction));
@@ -2480,6 +2487,9 @@ void CPU::interpret(void) {
 			if (IS_FLAG_SET(DebugFlags_eForth))
 				DumpeForthDiagnostics(LOGLEVEL_DEBUG);
 		}
+		if (IS_FLAG_SET(DebugFlags_DebugLevel | DebugFlags_Monitor)) {
+			logFormat(LOGLEVEL_DEBUG, "");
+		}
 	}
 #endif
 
@@ -2489,11 +2499,6 @@ void CPU::interpret(void) {
 		SET_FLAGS(EmulatorState_Terminate);
 		logWarn("Halt-On-Error and Error set. Stopping.");
 	}
-#ifdef DESKTOP
-	if (IS_FLAG_SET(DebugFlags_DebugLevel | DebugFlags_Monitor)) {
-		logFormat(LOGLEVEL_DEBUG, "");
-	}
-#endif
 }
 
 
