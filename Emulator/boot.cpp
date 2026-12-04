@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------------
 
 #include <exception>
+#include <thread>
 
 #include "memloc.h"
 using namespace std;
@@ -51,10 +52,6 @@ int Boot::bootLinkNumber() {
 // Note that Parachute is not a microcode emulator, and does not have a reset or
 // analyse 'pin'.
 void Boot::start() {
-    // TODO make use of multiple links, later. Return the link that booted, it'll go in CReg.
-    myBootLinkNumber = 0;
-	Link *bootLink = myLinks[myBootLinkNumber];
-
     myBootLen = 0;
     BYTE8 ctrl = 0;
     // Repeatedly read first byte:
@@ -63,6 +60,22 @@ void Boot::start() {
     // 'boot': x where x>1, x is the length of boot code to read into MemStart onwards
     // CWG p74 states that the address does not need to be word-aligned.
     do {
+        myBootLinkNumber = 0;
+        Link *bootLink = nullptr;
+        while (true) {
+            bootLink = myLinks[myBootLinkNumber];
+            if (bootLink->readAvailable()) {
+                logDebugF("Link %d has data available", myBootLinkNumber);
+                break;
+            }
+            if (IS_FLAG_SET(EmulatorState_Terminate)) {
+                logInfo("Boot terminated");
+                return;
+            }
+            myBootLinkNumber = (myBootLinkNumber + 1) & 3;
+            std::this_thread::yield();
+        }
+
         try {
             ctrl = bootLink->readByte();
             // Check for emulator termination and abandon boot.
@@ -121,6 +134,9 @@ void Boot::start() {
                             // addr is going to be valid, always. There's always at least
                             // 0xff bytes of memory after MemStart.
                             myMemory->setByte(addr++, value);
+                        }
+                        if (IS_FLAG_SET(DebugFlags_LinkComms)) {
+                            logDebugF("Primary bootstrap complete from link %d", myBootLinkNumber);
                         }
                     } catch (exception &e) {
                         logFatalF("I/O failure on link %d during bootstrap: %s", myBootLinkNumber, e.what());

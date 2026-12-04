@@ -45,6 +45,9 @@ protected:
 
     void SetUp() override {
         setLogLevel(LOGLEVEL_DEBUG);
+        // Flags is a global, so needs completely blanking before each test! Else the terminate flag won't be isolated
+        // between tests.
+        flags = 0;
         SET_FLAGS(DebugFlags_LinkComms | MemAccessDebug_Full | DebugFlags_TerminateOnMemViol);
         logDebug("SetUp start");
 	    myMemory = new Memory();
@@ -80,9 +83,12 @@ protected:
         myBoot->initialise(myMemory, myBootLinks);
         // It reads from the 'client' links, this test writes to the 'control' (server) links.
 
-        // Boot has to run in a separate thread as these are synchronous links that boot will read without sensing
-        // that they have any data (current behaviour) and this will block. So if we call start, the first byte read
-        // will block... and the test setup will never be able to send the peek/poke/boot.
+        // Boot has to run in a separate thread for historic reasons - these used to be only synchronous links that
+        // boot would read without sensing that they have any data (current behaviour) and this will block. So if we
+        // called start, the first byte read will block... and the test setup will never be able to send the
+        // peek/poke/boot.
+        // Now we sense for the links having data for each item of the boot protocol - but it's still cleaner to run
+        // the boot in a separate thread. It's guarded by atomics.
         logDebug("Starting thread");
         m_thread = new std::thread([this] {
             logDebug("Thread started, booting...");
@@ -262,6 +268,18 @@ TEST_F(PeekPokeBootTest, BootItFromLink0) {
     bootFromLink(0);
 }
 
+TEST_F(PeekPokeBootTest, BootItFromLink1) {
+    bootFromLink(1);
+}
+
+TEST_F(PeekPokeBootTest, BootItFromLink2) {
+    bootFromLink(2);
+}
+
+TEST_F(PeekPokeBootTest, BootItFromLink3) {
+    bootFromLink(3);
+}
+
 TEST_F(PeekPokeBootTest, BootTerminated) {
     setupDone.store(true, std::memory_order_release);
     startBoot();
@@ -278,4 +296,55 @@ TEST_F(PeekPokeBootTest, BootTerminated) {
     waitUntilEndOfBoot();
 
     EXPECT_EQ(myBoot->bootLen(), 0);
+}
+
+TEST_F(PeekPokeBootTest, BootProtocolOnAnyLink) {
+    myMemory->setWord(MemStart + 40, 0xCAFEF00D);
+
+    setupDone.store(true, std::memory_order_release);
+    startBoot();
+
+    // Poke on link 1
+    myControlLinks[1]->writeByte(BOOT_POKE);
+    myControlLinks[1]->writeWord(MemStart + 20);
+    myControlLinks[1]->writeWord(0x12345678);
+    littleSleep();
+
+    // Peek on link 2
+    myControlLinks[2]->writeByte(BOOT_PEEK);
+    myControlLinks[2]->writeWord(MemStart + 40);
+    littleSleep();
+    WORD32 peekedWord = myControlLinks[2]->readWord();
+
+    // Boot on link 3
+    int boot_length = 7;
+    myControlLinks[3]->writeByte(boot_length);
+    myControlLinks[3]->writeByte(0x00);
+    myControlLinks[3]->writeByte(0x01);
+    myControlLinks[3]->writeByte(0x02);
+    myControlLinks[3]->writeByte(0x03);
+    myControlLinks[3]->writeByte(0x04);
+    myControlLinks[3]->writeByte(0x05);
+    myControlLinks[3]->writeByte(0x06);
+    littleSleep();
+    waitUntilEndOfBoot();
+
+    // The boot loop will have terminated.
+    EXPECT_EQ(myMemory->getByte(MemStart + 0), 0x00);
+    EXPECT_EQ(myMemory->getByte(MemStart + 1), 0x01);
+    EXPECT_EQ(myMemory->getByte(MemStart + 2), 0x02);
+    EXPECT_EQ(myMemory->getByte(MemStart + 3), 0x03);
+    EXPECT_EQ(myMemory->getByte(MemStart + 4), 0x04);
+    EXPECT_EQ(myMemory->getByte(MemStart + 5), 0x05);
+    EXPECT_EQ(myMemory->getByte(MemStart + 6), 0x06);
+    EXPECT_EQ(myMemory->getByte(MemStart + 7), 0x00);
+
+    EXPECT_EQ(myBoot->bootLen(), 7);
+    EXPECT_EQ(myBoot->bootLinkNumber(), 3);
+
+    // This was poked on link 1
+    WORD32 pokedWord = myMemory->getWord(MemStart + 20);
+    EXPECT_EQ(pokedWord, 0x12345678);
+    // Peeked on link 2
+    EXPECT_EQ(peekedWord, 0xCAFEF00D);
 }
