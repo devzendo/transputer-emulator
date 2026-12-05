@@ -51,7 +51,6 @@ using namespace std;
 
 // global variables
 static char *progName;
-WORD32 flags;
 long ramSize = DefaultMemSize;
 InMemoryLinkFactory *inMemoryLinkFactory = nullptr;
 Link * cpuLink = nullptr;

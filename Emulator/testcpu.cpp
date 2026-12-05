@@ -24,8 +24,6 @@ using namespace std;
 #include "types.h"
 #include "memloc.h"
 
-WORD32 flags;
-
 #include "flags.h"
 
 class CPUTest : public ::testing::Test {

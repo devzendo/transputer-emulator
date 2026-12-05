@@ -11,8 +11,10 @@
 //
 //------------------------------------------------------------------------------
 
-#ifndef _FLAGS_H
-#define _FLAGS_H
+#ifndef FLAGS_H
+#define FLAGS_H
+
+#include "types.h"
 
 /* The Flags bits hold the following debug settings.
    Some of the options set in the config file are stored here, and may be
@@ -76,9 +78,6 @@
 #define MemAccessDebug_Full 0x20          // Read/Write data / Instructions
 
 
-
-// Global flags variable
-extern WORD32 flags; 
 
 // Flag mask applied to Flags to turn off all debugging
 #define DebugFlagMask (~(DebugFlags_DebugLevel | \
@@ -151,6 +150,8 @@ extern WORD32 flags;
                      EmulatorState_QueueInstruction | \
                      EmulatorState_Interrupt))
 
+extern WORD32 flags;
+
 // Macros for testing, setting and clearing flags:
 #define IS_FLAG_SET(test)       (flags & (test))
 #define IS_FLAG_CLEAR(test)     (!(flags & (test)))
@@ -158,5 +159,5 @@ extern WORD32 flags;
 #define CLEAR_FLAGS(clear)      flags &= (~(clear))
 
 
-#endif // _FLAGS_H
+#endif // FLAGS_H
 

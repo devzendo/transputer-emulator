@@ -50,7 +50,6 @@ using namespace std;
 // global variables
 long ramSize;
 long romSize;
-WORD32 flags;
 
 #ifdef DESKTOP
 
