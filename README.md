@@ -85,15 +85,16 @@ Another hiatus from Dec 2025 to Mar 2026.
   adc, bitrevnbits, bitrevword, csngl, cword, div, ladd, ldiff, ldiv, lmul,
   lshl, lshr, lsub, lsum, mul, rem, shl, shr, sub, wcnt, xdble, xword.
 * Implemented the instructions from "Transputer Instruction Set - Appendix".
-* Added a build for the Raspberry Pi Pico - that can run Hello World booted from a link; that has a single
-  core, a single link zero over CDC-USB Serial, and a diagnostics output also over a separate USB CDC port. All
-  log calls go out over this port.
-  The memory/flash use is quantified.
-* Added an asynchronous, bit-banged link implementation for the Pico.
+* Added a build for the Raspberry Pi Pico:
+  * Can run Hello World booted from a link
+  * Has a single core
+  * Link 0 runs over a CDC-USB 'serial' port
+  * Link 1 using slow bit-banged GPIO pins
+  * Links 2 and 3 are not provided
+  * Diagnostics output also over a second USB CDC port. All log calls go out over this port.
+  * The memory/flash use is quantified.
 * The IServer has a link that can run over a TTY (Linux/macOS) or COM port (Windows) to connect to a Pi
   Pico emulator.
-* The Pi Pico emulator supports two USB CDC ports, one for its Link 0, one for diagnostic output. Its Link 1 is a
-  slow bit-banged GPIO link. 
 * The Peek/Poke/Boot protocol can now be received and handled over any link. The input link address is provided in Creg.
 * Low priority scheduler rewritten with tests; high priority may be out of scope for this release.
 * Bugfix: protocol handler - open file - was inadvertantly broken on some

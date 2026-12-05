@@ -17,6 +17,7 @@
 #include <set>
 #include <deque>
 
+#include "platformdetection.h"
 #include "constants.h"
 #include "types.h"
 #include "memory.h"
@@ -29,6 +30,10 @@
 #ifdef DESKTOP
 #include "gtest/gtest_prod.h"
 #endif
+
+#if defined(PLATFORM_PICO)
+#include "gpioasynclink.h"
+#endif // PLATFORM_PICO
 
 // Special offsets below the workspace pointer, or other pointer:
 inline WORD32 Wdesc_Priority(const WORD32 Wdesc) {
@@ -160,6 +165,11 @@ class CPU {
 		WORD32 CurrDisasmLen;
 		WORD32 LastAjwInBytes;
 		set<WORD32> BreakpointAddresses;
+#if defined(PLATFORM_PICO)
+		MultipleClockableClocker multipleClockableClocker;
+		AsyncLinkClock *clock;
+#endif // PLATFORM_PICO
+
 #ifdef DESKTOP
 		bool myBootFromROM;
 		SymbolTable *mySymbolTable;

@@ -28,6 +28,7 @@
 #include "commlink.h"
 #elif defined(PLATFORM_PICO)
 #include "../PicoUSBCDC/picousbseriallink.h"
+#include "gpioasynclink.h"
 #endif
 
 #if defined(PLATFORM_OSX) || defined(PLATFORM_LINUX) || defined(PLATFORM_WINDOWS)
@@ -40,14 +41,22 @@
 #include "linkfactory.h"
 #include "log.h"
 
+#if defined(PLATFORM_PICO)
+constexpr int TX_PIN = 2;
+constexpr int RX_PIN = 3;
+#endif // PLATFORM_PICO
+
 LinkFactory::LinkFactory(bool isServer, bool isDebug) {
 	logDebug("LinkFactory CTOR");
 	bServer = isServer;
 	bDebug = isDebug;
 	bTVS = false;
 #if defined(PLATFORM_PICO)
+	logInfo("Initialising GPIOTxRxPin");
+	txRxPin = new GPIOTxRxPin(TX_PIN, RX_PIN); // TODO MULTIPLE GPIO
 	myLinkTypes[0] = LinkType_USBCDC;
-	for (int i = 1; i < 4; i++) {
+	myLinkTypes[1] = LinkType_GPIO; // TODO MULTIPLE GPIO.
+	for (int i = 2; i < 4; i++) {
 		myLinkTypes[i] = LinkType_Null; // for now, until we have PIO links
 	}
 #else
@@ -217,6 +226,15 @@ Link *LinkFactory::createLink(int linkNo) {
 		case LinkType_USBCDC:
 			logDebugF("Link %d USB CDC", linkNo);
 			newLink = new PicoUSBSerialLink(linkNo, bServer);
+			break;
+		case LinkType_GPIO:
+			logDebugF("Link %d GPIO", linkNo);
+			// TODO MULTIPLE GPIO. At the moment we only have one GPIO link available, using the one TxRxPin,
+			// MultipleClockableClocker and AsyncLinkClocker that are in the LinkFactory. There's one clock pin,
+			// one TX and one RX pin. Revisit this to permit multiple GPIOs, with different TX/RX pins, sharing
+			// the same clock objects. Maybe the clock objects would be needed outside the LinkFactory, say for
+			// representing the passing of time for the CPU's timers?
+			newLink = new GPIOAsyncLink(linkNo, false, *txRxPin);
 			break;
 #endif
 		case LinkType_TTY:

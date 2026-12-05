@@ -12,6 +12,8 @@
 //------------------------------------------------------------------------------
 
 #include <exception>
+
+#include "gpioasynclink.h"
 using namespace std;
 
 #include <cctype>
@@ -38,7 +40,9 @@ using namespace std;
 #include "symbol.h"
 #include "boot.h"
 
-
+#if defined(PLATFORM_PICO)
+constexpr int CLOCK_PIN = 0;
+#endif // PLATFORM_PICO
 
 WORD32 HighestSetBit(WORD32 Register) {
 	int bitno;
@@ -64,6 +68,9 @@ CPU::CPU() {
 #ifdef DESKTOP
 	// Don't forget to initialise the symbol table to something! Client program is responsible for alloc/free of it.
 #endif
+#if defined(PLATFORM_PICO)
+	clock = nullptr;
+#endif // PLATFORM_PICO
 }
 
 bool CPU::initialise(Memory *memory, Link *links[4]) {
@@ -78,6 +85,12 @@ bool CPU::initialise(Memory *memory, Link *links[4]) {
 		}
 		try {
 			myLinks[i]->initialise();
+#if defined(PLATFORM_PICO)
+			if (myLinks[i]->getLinkType() == LinkType_GPIO) {
+				logInfoF("Adding link %d to the clock handler", i);
+				multipleClockableClocker.addClockable((Clockable *)myLinks[i]);
+			}
+#endif // PLATFORM_PICO
 		} catch (exception &e) {
 			logFatalF("Could not initialise link %d: %s", i, e.what());
 			allLinksOK = false;
@@ -88,6 +101,15 @@ bool CPU::initialise(Memory *memory, Link *links[4]) {
 		logFatal("Link initialisation failed");
 		return false;
 	}
+
+#if defined(PLATFORM_PICO)
+	logInfo("Initialising AsyncLinkClock");
+	clock = new AsyncLinkClock(CLOCK_PIN, multipleClockableClocker);
+	logInfo("Starting clock...");
+	clock->start();
+	logInfo("Clock started");
+#endif // PLATFORM_PICO
+
 	myBoot = new Boot();
 	myBoot->initialise(myMemory, myLinks);
 	return true;
@@ -119,6 +141,16 @@ CPU::~CPU() {
 			myLink = nullptr;
 		}
 	}
+
+#if defined(PLATFORM_PICO)
+	if (clock != nullptr) {
+		logDebug("Stopping clock");
+		clock->stop();
+		logDebug("Destroying clock");
+		delete clock;
+	}
+#endif // PLATFORM_PICO
+
 	if (myBoot != nullptr) {
 		delete myBoot;
 		myBoot = nullptr;

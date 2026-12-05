@@ -11,8 +11,14 @@
 //
 //------------------------------------------------------------------------------
 
-#ifndef _LINKFACTORY_H
-#define _LINKFACTORY_H
+#ifndef LINKFACTORY_H
+#define LINKFACTORY_H
+
+#include "platformdetection.h"
+
+#if defined(PLATFORM_PICO)
+class GPIOTxRxPin; // Forward declaration
+#endif // PLATFORM_PICO
 
 class LinkFactory {
 public:
@@ -28,7 +34,11 @@ private:
 	std::string tvsProgram;
 	std::string tvsInput;
 	std::string tvsOutput;
+#if defined(PLATFORM_PICO)
+	GPIOTxRxPin *txRxPin; // TODO MULTIPLE GPIO.
+
+#endif // PLATFORM_PICO
 };
 
-#endif // _LINKFACTORY_H
+#endif // LINKFACTORY_H
 

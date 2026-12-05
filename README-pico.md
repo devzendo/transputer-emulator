@@ -11,7 +11,8 @@ and use the Pico FP library to implement more of the T805's floating point proce
   * Link 0
   * A diagnostic/log port where debug logs will appear.
 * Link 1 is a GPIO bit-banged (i.e. slow) link implementation for connection to other picos. It is present on Pico pins
-3 (GND), 4 (TX) and 5 (RX).
+3 (GND), 4 (TX) and 5 (RX). There is also a pin 0 (CLOCK) exposing the clock that drives this link.
+* Link 2 and 3 are not yet present.
 * 200KB of RAM available for Transputer code.
 
 There is also linkadapter.uf2 that adapts the GPIO link to USB CDC, so that a host system can connect to future

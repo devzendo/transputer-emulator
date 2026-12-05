@@ -384,7 +384,7 @@ void GPIOAsyncLink::resetLink() {
 }
 
 int GPIOAsyncLink::getLinkType() {
-    return LinkType_Async;
+    return LinkType_GPIO;
 }
 
 bool GPIOAsyncLink::readAvailable() {
