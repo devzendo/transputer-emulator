@@ -152,11 +152,10 @@
 
 extern WORD32 flags;
 
-// Macros for testing, setting and clearing flags:
-#define IS_FLAG_SET(test)       (flags & (test))
-#define IS_FLAG_CLEAR(test)     (!(flags & (test)))
-#define SET_FLAGS(set)          flags |= (set)
-#define CLEAR_FLAGS(clear)      flags &= (~(clear))
+bool IS_FLAG_SET(WORD32 test);
+bool IS_FLAG_CLEAR(WORD32 test);
+void SET_FLAGS(WORD32 set);
+void CLEAR_FLAGS(WORD32 clear);
 
 
 #endif // FLAGS_H

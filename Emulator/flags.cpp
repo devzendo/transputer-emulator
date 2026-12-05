@@ -15,3 +15,20 @@
 
 // Global flags variable
 WORD32 flags;
+
+bool IS_FLAG_SET(WORD32 test) {
+    return (flags & (test));
+}
+
+bool IS_FLAG_CLEAR(WORD32 test) {
+    return (!(flags & (test)));
+}
+
+void SET_FLAGS(WORD32 set) {
+    flags |= (set);
+}
+
+void CLEAR_FLAGS(WORD32 clear) {
+    flags &= (~(clear));
+}
+

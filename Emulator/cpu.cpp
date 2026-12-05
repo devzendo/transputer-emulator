@@ -744,7 +744,7 @@ void CPU::interpret(void) {
 					IPtr += Oreg;
 					InstCycles = 3;
 					// TODO only deschedule low priority processes
-					if IS_FLAG_SET(EmulatorState_DeschedulePending)
+					if (IS_FLAG_SET(EmulatorState_DeschedulePending))
 						SET_FLAGS(EmulatorState_DescheduleRequired);
 					else
 						CLEAR_FLAGS(EmulatorState_DescheduleRequired);
