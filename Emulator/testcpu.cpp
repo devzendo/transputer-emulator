@@ -36,6 +36,7 @@ protected:
     Memory *myMemory = nullptr;
     SymbolTable *mySymbolTable = nullptr;
     CPU *myCPU = nullptr;
+    int myBootLinkNumber = 0;
 
     void SetUp() override {
         setLogLevel(LOGLEVEL_DEBUG);
@@ -54,9 +55,12 @@ protected:
         myLinks[0]->initialise();
         myLinks[1] = new StubLink(1, false);
         myLinks[1]->initialise();
-        // The links will have their debug flag set near when we need to investigate.
-        myLinks[2] = nullptr;
-        myLinks[3] = nullptr;
+        myLinks[2] = new StubLink(2, false);
+        myLinks[2]->initialise();
+        myLinks[3] = new StubLink(3, false);
+        myLinks[3]->initialise();
+        // The links will have their debug flag set in each specific test, near when we need to investigate what's
+        // transferred by the test code.
         myCPU = new CPU();
         myCPU->initialiseSymbolTable(mySymbolTable);
         myCPU->initialise(myMemory, myLinks);
@@ -78,7 +82,7 @@ protected:
         myCPU->_emulate_epilogue();
         logDebug("TearDown start");
         // notify?
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 4; i++) {
             myLinks[i]->resetLink();
             // CPU dtor deletes links
         }
@@ -98,13 +102,16 @@ protected:
         logDebug("vvvvv BOOT vvvvv");
         // How many bytes to boot with? Must be >= 2.
         bytes.insert(bytes.begin(), bytes.size());
-        reinterpret_cast<StubLink *>(myLinks[0])->setReadableBytes(bytes);
+        reinterpret_cast<StubLink *>(myLinks[myBootLinkNumber])->setReadableBytes(bytes);
         myCPU->_emulate_prologue(false);
+        EXPECT_EQ(myCPU->bootLinkNumber(), myBootLinkNumber);
         logDebug("vvvvv TEST vvvvv");
         SET_FLAGS(DebugFlags_LinkComms | MemAccessDebug_Full | DebugFlags_TerminateOnMemViol | Debug_DisRegs
             | DebugFlags_TerminateOnMemViol);
         myLinks[0]->setDebug(true);
         myLinks[1]->setDebug(true);
+        myLinks[2]->setDebug(true);
+        myLinks[3]->setDebug(true);
     }
 
     void boot_with_terminate() const {
@@ -247,6 +254,33 @@ TEST_F(CPUTest, InitialConditions) {
 
     EXPECT_EQ(myMemory->getByte(MemStart + 0), 0x2C); // Terminate
     EXPECT_EQ(myMemory->getByte(MemStart + 1), 0xF2);
+}
+
+TEST_F(CPUTest, BootOverLink0) {
+    // The default, but let's be explicit about it...
+    myBootLinkNumber = 0;
+    boot_with_terminate(); // It'll assert the link is reported by the CPU correctly.
+    // Don't need to start interpretation; the registers will be set up after boot.
+    // CWG p74 states "... Creg a pointer to the link the Transputer booted from."
+    EXPECT_EQ(myCPU->Creg, Link0Input);
+}
+
+TEST_F(CPUTest, BootOverLink1) {
+    myBootLinkNumber = 1;
+    boot_with_terminate();
+    EXPECT_EQ(myCPU->Creg, Link1Input);
+}
+
+TEST_F(CPUTest, BootOverLink2) {
+    myBootLinkNumber = 2;
+    boot_with_terminate();
+    EXPECT_EQ(myCPU->Creg, Link2Input);
+}
+
+TEST_F(CPUTest, BootOverLink3) {
+    myBootLinkNumber = 3;
+    boot_with_terminate();
+    EXPECT_EQ(myCPU->Creg, Link3Input);
 }
 
 TEST_F(CPUTest, Terminates) {

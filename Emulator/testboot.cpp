@@ -71,6 +71,8 @@ protected:
         logDebug("Setup complete");
         logFlush();
         logDebug("vvvvv TEST vvvvv");
+        // Individual tests may do their own setup (memory, etc) before calling startBoot() below, but they MUST
+        // store true in the setupDone atomic flag before calling startBoot.
     }
 
     void startBoot() {
@@ -100,7 +102,7 @@ protected:
         });
     }
 
-    void waitUntilEndOfBoot() {
+    void waitUntilEndOfBoot() const {
         while (!done.load(std::memory_order_acquire)) {
             std::this_thread::yield();
         }
@@ -128,11 +130,11 @@ protected:
         logFlush();
     }
 
-    void littleSleep() {
+    static void littleSleep() {
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 
-    void terminateBootLoop() {
+    void terminateBootLoop() const {
         logDebug("Terminating boot loop");
         // Terminate boot loop by booting:
         myControlLinks[0]->writeByte(2); // Shortest boot code
@@ -141,11 +143,11 @@ protected:
         logDebug("Boot loop should be ended now");
     }
 
-    void bootFromLink(int linkNo) {
+    void bootFromLink(const int linkNo) {
         setupDone.store(true, std::memory_order_release);
         startBoot();
 
-        int boot_length = 7;
+        const int boot_length = 7;
         myControlLinks[linkNo]->writeByte(boot_length);
         myControlLinks[linkNo]->writeByte(0x00);
         myControlLinks[linkNo]->writeByte(0x01);
@@ -174,9 +176,8 @@ protected:
     }
 };
 
-// For characterising the initial code lifted out of main, we only use Link0.
-// With this initial code, synchronous links don't currently provide a mechanism for
-// sensing whether any data is available. Allowing any / all links is an enhancement.
+// For characterising the basic functionality, we only use Link0. There's a test later that exercises the
+// full boot protocol over a variety of links, and the above test is used to boot over any link.
 
 TEST_F(PeekPokeBootTest, PeekAWordFromLegalMemory) {
     myMemory->setWord(MemStart + 20, 0xCAFEF00D);
@@ -222,7 +223,7 @@ TEST_F(PeekPokeBootTest, PokeAWordToLegalMemory) {
 
     terminateBootLoop();
     waitUntilEndOfBoot();
-    WORD32 word = myMemory->getWord(MemStart + 20);
+    const WORD32 word = myMemory->getWord(MemStart + 20);
     EXPECT_EQ(word, 0x12345678);
 }
 
@@ -247,9 +248,6 @@ TEST_F(PeekPokeBootTest, PokeAWordOutsideLegalMemory) {
 
 TEST_F(PeekPokeBootTest, InitialConditions) {
     logDebug("Start of InitialConditions");
-
-    logDebug("Starting booting InitialConditions");
-
     setupDone.store(true, std::memory_order_release);
     startBoot();
     EXPECT_EQ(myBoot->bootLinkNumber(), -1);
@@ -314,7 +312,7 @@ TEST_F(PeekPokeBootTest, BootProtocolOnAnyLink) {
     myControlLinks[2]->writeByte(BOOT_PEEK);
     myControlLinks[2]->writeWord(MemStart + 40);
     littleSleep();
-    WORD32 peekedWord = myControlLinks[2]->readWord();
+    const WORD32 peekedWord = myControlLinks[2]->readWord();
 
     // Boot on link 3
     int boot_length = 7;
@@ -343,7 +341,7 @@ TEST_F(PeekPokeBootTest, BootProtocolOnAnyLink) {
     EXPECT_EQ(myBoot->bootLinkNumber(), 3);
 
     // This was poked on link 1
-    WORD32 pokedWord = myMemory->getWord(MemStart + 20);
+    const WORD32 pokedWord = myMemory->getWord(MemStart + 20);
     EXPECT_EQ(pokedWord, 0x12345678);
     // Peeked on link 2
     EXPECT_EQ(peekedWord, 0xCAFEF00D);

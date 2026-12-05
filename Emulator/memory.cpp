@@ -93,9 +93,9 @@ bool Memory::loadROMFile(const char *fileName) {
 	}
 
 	const off_t romSize = st.st_size;
-	const WORD32 romSize32 = (WORD32) romSize;
+	const auto romSize32 = static_cast<WORD32>(romSize);
 	myReadOnlyMemorySize = romSize32;
-	myReadOnlyMemory = (BYTE8 *)calloc(myReadOnlyMemorySize, 1);
+	myReadOnlyMemory = static_cast<BYTE8 *>(calloc(myReadOnlyMemorySize, 1));
 	if (myReadOnlyMemory == nullptr) {
 		logFatal("Failed to allocate Read-Only memory");
 		return false;
@@ -356,13 +356,12 @@ WORD32 Memory::getWord(WORD32 addr) {
 }
 
 void Memory::setWord(WORD32 addr, WORD32 value) {
-	BYTE8 *b;
 	if (addr >= InternalMemStart && addr <= myMemEnd) {
 		myCurrentCycles += 1;
 		if (addr > myHighestAccess) {
 			myHighestAccess = addr;
 		}
-		b = myMemory + (addr - InternalMemStart);
+		BYTE8 *b = myMemory + (addr - InternalMemStart);
 		// Irrespective of the emulator hosts's endianness, words are
 		// always stored in memory in little-endian form, as on a real
 		// Transputer. LSB first MSB last
@@ -437,7 +436,6 @@ void Memory::blockCopy(WORD32 len, WORD32 srcAddr, WORD32 destAddr) {
 	// words and part-words involved in the copy. The memory speed of this
 	// emulator is based on all memory being internal. c is the number of
 	// cycles used by the operation, e.g. input, output or move.
-	bool ok = true;
 	WORD32 addr;
 	// TODO check this algo...
 	// How long will the read take?
@@ -548,13 +546,12 @@ static char hexdigs[]="0123456789abcdef";
 
 void Memory::hexDump(const WORD32 addr, const WORD32 len) {
 char line[80];
-WORD32 i;
 WORD32 offset=addr;
 SWORD32 left=len;
-SWORD32 upto16, x;
-BYTE8 b;
+SWORD32 upto16;
+BYTE8 b=0;
 	while (left > 0) {
-		for (i = 0; i < 78; i++) {
+		for (WORD32 i = 0; i < 78; i++) {
 			line[i] = ' ';
 		}
 		line[9] = line[59]='|';
@@ -566,8 +563,8 @@ BYTE8 b;
 #endif
 		line[8] = ' ';
 		upto16 = (left > 16) ? 16 : left;
-		for (x = 0; x < upto16; x++) {
-			WORD32 byteAddr = offset + x;
+		for (SWORD32 x = 0; x < upto16; x++) {
+			const WORD32 byteAddr = offset + x;
 			if (isLegalMemory(byteAddr)) {
 
 				// Repeating some of getByte's internals here without the memory access diagnostics
@@ -595,18 +592,17 @@ BYTE8 b;
 // Precondition: lenInBytes is a multiple of the word size, 4 bytes
 void Memory::hexDumpWords(WORD32 addr, WORD32 lenInBytes) {
 char line[80];
-WORD32 i;
 WORD32 offset=addr;
 SWORD32 leftBytes=lenInBytes;
-SWORD32 upto4Words, x;
-BYTE8 *b;
+SWORD32 upto4Words;
+BYTE8 *b = nullptr;
 WORD32 w;
 /*        1         2         3         4         5         6         7
 01234567890123456789012345678901234567890123456789012345678901234567890123456789
 00000000 | 01234567 01234567 01234567 01234567 | .... .... .... ....
  */
 	while (leftBytes > 0) {
-		for (i = 0; i < 78; i++) {
+		for (WORD32 i = 0; i < 78; i++) {
 			line[i] = ' ';
 		}
 		line[9] = line[47] = '|';
@@ -618,7 +614,7 @@ WORD32 w;
 #endif
 		line[8] = ' ';
 		upto4Words = (leftBytes > 16) ? 4 : (leftBytes >> 2);
-		for (x = 0; x < upto4Words; x++) {
+		for (SWORD32 x = 0; x < upto4Words; x++) {
 			WORD32 wordAddr = offset + (x << 2);
 			if (isLegalMemory(wordAddr)) {
 

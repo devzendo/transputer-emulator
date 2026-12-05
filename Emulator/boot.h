@@ -28,8 +28,8 @@ public:
     Boot();
     bool initialise(Memory *memory, Link *links[4]);
     void start();
-    BYTE8 bootLen();
-    int bootLinkNumber();
+    BYTE8 bootLen() const;
+    int bootLinkNumber() const;
     ~Boot();
 private:
     Memory *myMemory{};

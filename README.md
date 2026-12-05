@@ -94,7 +94,7 @@ Another hiatus from Dec 2025 to Mar 2026.
   Pico emulator.
 * The Pi Pico emulator supports two USB CDC ports, one for its Link 0, one for diagnostic output. Its Link 1 is a
   slow bit-banged GPIO link. 
-* Boot protocol executed over any link.
+* The Peek/Poke/Boot protocol can now be received and handled over any link. The input link address is provided in Creg.
 * Low priority scheduler rewritten with tests; high priority may be out of scope for this release.
 * Bugfix: protocol handler - open file - was inadvertantly broken on some
   platforms.

@@ -437,7 +437,7 @@ int main() {
 #ifdef DESKTOP
 	SymbolTable *symbolTable;
 	progName = argv[0];
-	romFile = NULL;
+	romFile = nullptr;
 #endif
 	ramSize = DefaultMemSize;
 	romSize = 0;
@@ -544,7 +544,7 @@ int main() {
 	logInfo("Start of emulation");
 
 #if defined(DESKTOP)
-	cpu->emulate(romFile);
+	cpu->emulate(romFile != nullptr);
 	fflush(stdout);
 #else
 #if defined(PICO)

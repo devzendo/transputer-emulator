@@ -36,11 +36,11 @@ bool Boot::initialise(Memory *memory, Link *links[4]) {
     return true;
 }
 
-BYTE8 Boot::bootLen() {
+BYTE8 Boot::bootLen() const {
     return myBootLen;
 }
 
-int Boot::bootLinkNumber() {
+int Boot::bootLinkNumber() const {
     return myBootLinkNumber;
 }
 
@@ -50,7 +50,7 @@ int Boot::bootLinkNumber() {
 // repeating cycle starting at link 0. Any number of sequential peeks/pokes are allowed
 // down any link before bootstrap takes place.
 // Note that Parachute is not a microcode emulator, and does not have a reset or
-// analyse 'pin'.
+// analyse 'pin' (yet).
 void Boot::start() {
     myBootLen = 0;
     BYTE8 ctrl = 0;

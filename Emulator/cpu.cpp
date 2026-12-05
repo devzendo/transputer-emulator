@@ -2509,12 +2509,22 @@ void CPU::interpret(void) {
 // down any link before bootstrap takes place.
 // Note that Parachute is not a microcode emulator, and does not have a reset or
 // analyse 'pin'.
-void CPU::bootFromLink0() {
-	// TODO We're fixed to the Link0 for now until boot.cpp can poll them and return the link it used.
-	// We'll come here with Link0 in Creg.
+void CPU::bootFromLinks() {
+	// We'll come here with Link0 in Creg (from initialisation).
 	// When boot.cpp returns a link, we'll set Creg to it here.
 	myBoot->start();
 	bootLen = myBoot->bootLen();
+	myBootLinkNumber = myBoot->bootLinkNumber();
+	switch (myBootLinkNumber) {
+		case 0: Creg = Link0Input; break;
+		case 1: Creg = Link1Input; break;
+		case 2: Creg = Link2Input; break;
+		case 3: Creg = Link3Input; break;
+		default:
+			logFatalF("Unexpected boot link number %d", myBootLinkNumber);
+			SET_FLAGS(EmulatorState_Terminate);
+			break;
+	}
 }
 
 void CPU::emulate(const bool bootFromROM) {
@@ -2613,7 +2623,7 @@ void CPU::start() {
 		Breg = Wdesc;
 		Creg = Link0Input; // The default IServer link input
 		// TODO set Creg to the link boot.cpp finds, when it uses multiple ones.
-		bootFromLink0(); // sets bootLen.
+		bootFromLinks(); // sets bootLen.
 		// NB: CWG p74 states Areg is set to the previous value of IPtr, Breg the previous of Wdesc,
 		// Creg a pointer to the link the Transputer booted from.
 		// The initial workspace is the first free word of memory. A low priority process.
@@ -2625,6 +2635,9 @@ void CPU::start() {
 	Wdesc |= 0x1;
 }
 
+int CPU::bootLinkNumber() const {
+	return myBootLinkNumber;
+}
 
 // Evaluation stack routines
 // Use like: HiWord=POP(); (HiWord=TOS, shuffle)

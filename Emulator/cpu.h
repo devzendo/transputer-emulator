@@ -11,8 +11,8 @@
 //
 //------------------------------------------------------------------------------
 
-#ifndef _CPU_H
-#define _CPU_H
+#ifndef CPU_H
+#define CPU_H
 
 #include <set>
 #include <deque>
@@ -22,7 +22,6 @@
 #include "memory.h"
 #include "link.h"
 #include "linkfactory.h"
-#include "platformdetection.h"
 #include "symbol.h"
 #include "boot.h"
 
@@ -32,15 +31,15 @@
 #endif
 
 // Special offsets below the workspace pointer, or other pointer:
-inline WORD32 Wdesc_Priority(WORD32 Wdesc) {
+inline WORD32 Wdesc_Priority(const WORD32 Wdesc) {
 	return Wdesc & 0x01;
 }
 
-inline WORD32 Wdesc_HiPriority(WORD32 Wdesc) {
+inline WORD32 Wdesc_HiPriority(const WORD32 Wdesc) {
 	return (Wdesc & 0x01) == 0;
 }
 
-inline WORD32 Wdesc_WPtr(WORD32 Wdesc) {
+inline WORD32 Wdesc_WPtr(const WORD32 Wdesc) {
 	return Wdesc & WordMask;
 }
 
@@ -49,49 +48,49 @@ inline WORD32 Wdesc_WPtr(WORD32 Wdesc) {
 // Temporary register used by outbyte, outword, postnormsn.
 // Also holds address of selected
 // process during execution of an alt
-inline WORD32 W_TEMP(WORD32 x) {
+inline WORD32 W_TEMP(const WORD32 x) {
 	return Wdesc_WPtr(x);
 }
 
 // If the process has been descheduled, this holds the IPtr
 // of the descheduled process.
-inline WORD32 W_IPTR(WORD32 x) {
+inline WORD32 W_IPTR(const WORD32 x) {
 	return Wdesc_WPtr(x) - 4;
 }
 
 // If the process is on a scheduling list has been
 // descheduled then rescheduled, this is the address
 // of the next process on the list's workspace.
-inline WORD32 W_LINK(WORD32 x) {
+inline WORD32 W_LINK(const WORD32 x) {
 	return Wdesc_WPtr(x) - 8;
 }
 
 // During communication deschedule this holds the address of the buffer.
 // During alt, it holds the alternation state. These two are synonymous.
-inline WORD32 W_POINTER(WORD32 x) {
+inline WORD32 W_POINTER(const WORD32 x) {
 	return Wdesc_WPtr(x) - 12;
 }
-inline WORD32 W_ALTSTATE(WORD32 x) {
+inline WORD32 W_ALTSTATE(const WORD32 x) {
 	return Wdesc_WPtr(x) - 12;
 }
 
 // The address of the next process's workspace, if on a timer
 // list, or state of time selection in an alternation
 // involving timer guards.
-inline WORD32 W_TLINK(WORD32 x) {
+inline WORD32 W_TLINK(const WORD32 x) {
 	return Wdesc_WPtr(x) - 16;
 }
 
 // The time that a process on a timer list is waiting for.
-inline WORD32 W_TIME(WORD32 x) {
+inline WORD32 W_TIME(const WORD32 x) {
 	return Wdesc_WPtr(x) - 20;
 }
 
-inline WORD64 MakeWORD64(WORD32 MSW, WORD32 LSW) {
-	return (((WORD64)MSW) << BitsPerWord) | (((WORD64)LSW) & 0x00000000FFFFFFFF);
+inline WORD64 MakeWORD64(const WORD32 MSW, const WORD32 LSW) {
+	return (static_cast<WORD64>(MSW) << BitsPerWord) | (static_cast<WORD64>(LSW) & 0x00000000FFFFFFFF);
 }
 
-inline WORD32 WordAlign(WORD32 addr) {
+inline WORD32 WordAlign(const WORD32 addr) {
 	return (addr + 3) & WordMask;
 }
 
@@ -111,13 +110,14 @@ class CPU {
 #endif
 		void addBreakpoint(WORD32 breakpointAddress);
 		void removeBreakpoint(WORD32 breakpointAddress);
-		void emulate(const bool bootFromROM);
+		void emulate(bool bootFromROM);
 		// emulate is split into a prologue, a middle (loop), and an epilogue. Prologue and epilogue are also called by
 		// testcpu, with the loop being replaced in tests by the interpretations of each test.
-		void _emulate_prologue(const bool bootFromROM);
+		void _emulate_prologue(bool bootFromROM);
 		void _emulate_loop();
 		void _emulate_epilogue();
 		void start();
+		int bootLinkNumber() const;
 		~CPU();
 	private:
 		// Dynamically allocated memory
@@ -152,6 +152,7 @@ class CPU {
 		WORD32 InstructionStartIPtr; // Start of instruction, for disassembly
 		// Bootstrap storage
 		BYTE8 bootLen;
+		int myBootLinkNumber;
 		// Monitor usage
 		WORD32 CurrDataAddress;
 		WORD32 CurrDataLen;
@@ -177,17 +178,21 @@ class CPU {
     FRIEND_TEST(CPUTest, MemoryIODeschedulesToChannelLeavingIdle);
     FRIEND_TEST(CPUTest, IdleDetection);
     FRIEND_TEST(CPUTest, LinkIOCompletionReschedules);
+    FRIEND_TEST(CPUTest, BootOverLink0);
+    FRIEND_TEST(CPUTest, BootOverLink1);
+    FRIEND_TEST(CPUTest, BootOverLink2);
+    FRIEND_TEST(CPUTest, BootOverLink3);
 
 #endif
 
 		// Internal methods:
-		inline void DROP(void);
-		inline WORD32 POP(void);
+		inline void DROP();
+		inline WORD32 POP();
 		inline void PUSH(WORD32 x);
-		void interpret(void);
-		inline void bootFromLink0(void);
-		bool swapContextForBreakpointInstruction(void);
-		inline bool monitor(void);
+		void interpret();
+		inline void bootFromLinks();
+		bool swapContextForBreakpointInstruction();
+		inline bool monitor();
 
 		void DumpRegs(int logLevel) const;
 		void DumpQueueRegs(int logLevel) const;
@@ -197,10 +202,9 @@ class CPU {
 		void showBreakpointAddresses();
 #ifdef DESKTOP
 		void DumpeForthDiagnostics(int logLevel);
-		inline void bootFromROMFile(const char *fileName);
 #endif
 
 };
 
-#endif // _CPU_H
+#endif // CPU_H
 
