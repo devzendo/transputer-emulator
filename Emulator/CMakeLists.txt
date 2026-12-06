@@ -27,4 +27,8 @@ if(NOT(EMBEDDED))
   add_executable(testcpu testcpu.cpp cpu.cpp boot.cpp memory.cpp symbol.cpp flags.cpp disasm.cpp disasm.h)
   target_link_libraries(testcpu gtest gmock_main parachutedesktop)
   add_test(NAME testcpu COMMAND testcpu)
+
+  add_executable(testflags testflags.cpp flags.cpp)
+  target_link_libraries(testflags gtest gmock_main)
+  add_test(NAME testflags COMMAND testflags)
 endif(NOT(EMBEDDED))
