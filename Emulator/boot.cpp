@@ -27,8 +27,8 @@ Boot::Boot() = default;
 Boot::~Boot() = default;
 
 bool Boot::initialise(Memory *memory, Link *links[4]) {
-    myBootLen = 0;
-    myBootLinkNumber = -1;
+    myBootLen.store(0, std::memory_order_seq_cst);
+    myBootLinkNumber.store(-1, std::memory_order_seq_cst);
     myMemory = memory;
     for (int i = 0; i < 4; i++) {
         myLinks[i] = links[i];
@@ -37,11 +37,11 @@ bool Boot::initialise(Memory *memory, Link *links[4]) {
 }
 
 BYTE8 Boot::bootLen() const {
-    return myBootLen;
+    return myBootLen.load(std::memory_order_seq_cst);
 }
 
 int Boot::bootLinkNumber() const {
-    return myBootLinkNumber;
+    return myBootLinkNumber.load(std::memory_order_seq_cst);
 }
 
 // See TTH, p53
@@ -52,7 +52,7 @@ int Boot::bootLinkNumber() const {
 // Note that Parachute is not a microcode emulator, and does not have a reset or
 // analyse 'pin' (yet).
 void Boot::start() {
-    myBootLen = 0;
+    myBootLen.store(0, std::memory_order_seq_cst);
     BYTE8 ctrl = 0;
     // Repeatedly read first byte:
     // 'poke': 0 => read address word, data word, store data word at address
@@ -60,21 +60,22 @@ void Boot::start() {
     // 'boot': x where x>1, x is the length of boot code to read into MemStart onwards
     // CWG p74 states that the address does not need to be word-aligned.
     do {
-        myBootLinkNumber = 0;
+        int bootLinkNumber = 0;
         Link *bootLink = nullptr;
         while (true) {
-            bootLink = myLinks[myBootLinkNumber];
+            bootLink = myLinks[bootLinkNumber];
             if (bootLink->readAvailable()) {
-                logDebugF("Link %d has data available", myBootLinkNumber);
+                logDebugF("Link %d has data available", bootLinkNumber);
                 break;
             }
             if (IS_FLAG_SET(EmulatorState_Terminate)) {
                 logInfo("Boot terminated");
                 return;
             }
-            myBootLinkNumber = (myBootLinkNumber + 1) & 3;
+            bootLinkNumber = (bootLinkNumber + 1) & 3;
             std::this_thread::yield();
         }
+        myBootLinkNumber.store(bootLinkNumber, std::memory_order_seq_cst);
 
         try {
             ctrl = bootLink->readByte();
@@ -101,7 +102,7 @@ void Boot::start() {
                         }
                         bootLink->writeWord(value);
                     } catch (exception &e) {
-                        logFatalF("I/O failure on link %d during boot-peek: %s", myBootLinkNumber, e.what());
+                        logFatalF("I/O failure on link %d during boot-peek: %s", myBootLinkNumber.load(std::memory_order_seq_cst), e.what());
                         exit(1);
                     }
                     break;
@@ -118,34 +119,34 @@ void Boot::start() {
                             logWarnF("Boot-poke requested write to bad address %08X value %08X", addr, value);
                         }
                     } catch (exception &e) {
-                        logFatalF("I/O failure on link %d during boot-poke: %s", myBootLinkNumber, e.what());
+                        logFatalF("I/O failure on link %d during boot-poke: %s", myBootLinkNumber.load(std::memory_order_seq_cst), e.what());
                         exit(1);
                     }
                     break;
                 default:
-                    myBootLen = ctrl;
+                    myBootLen.store(ctrl, std::memory_order_seq_cst);
                     try {
                         if (IS_FLAG_SET(DebugFlags_LinkComms)) {
-                            logDebugF("Primary bootstrap contains 0x%02X bytes", myBootLen);
+                            logDebugF("Primary bootstrap contains 0x%02X bytes", myBootLen.load(std::memory_order_seq_cst));
                         }
                         WORD32 addr = MemStart;
-                        for (int i = 0; i < myBootLen; i++) {
+                        for (int i = 0; i < ctrl; i++) {
                             BYTE8 value = bootLink->readByte();
                             // addr is going to be valid, always. There's always at least
                             // 0xff bytes of memory after MemStart.
                             myMemory->setByte(addr++, value);
                         }
                         if (IS_FLAG_SET(DebugFlags_LinkComms)) {
-                            logDebugF("Primary bootstrap complete from link %d", myBootLinkNumber);
+                            logDebugF("Primary bootstrap complete from link %d", myBootLinkNumber.load(std::memory_order_seq_cst));
                         }
                     } catch (exception &e) {
-                        logFatalF("I/O failure on link %d during bootstrap: %s", myBootLinkNumber, e.what());
+                        logFatalF("I/O failure on link %d during bootstrap: %s", myBootLinkNumber.load(std::memory_order_seq_cst), e.what());
                         exit(1);
                     }
                     break;
             }
         } catch (exception &e) {
-            logFatalF("Boot failed to read control byte from link %d: %s", myBootLinkNumber, e.what());
+            logFatalF("Boot failed to read control byte from link %d: %s", myBootLinkNumber.load(std::memory_order_seq_cst), e.what());
             exit(1);
         }
     } while (ctrl <= 1);

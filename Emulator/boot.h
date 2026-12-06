@@ -15,11 +15,13 @@
 #ifndef BOOT_H
 #define BOOT_H
 
+#include <atomic>
+
 #include "memory.h"
 #include "link.h"
 
-const BYTE8 BOOT_PEEK = 1;
-const BYTE8 BOOT_POKE = 0;
+constexpr BYTE8 BOOT_PEEK = 1;
+constexpr BYTE8 BOOT_POKE = 0;
 
 
 class Boot {
@@ -34,8 +36,8 @@ public:
 private:
     Memory *myMemory{};
     Link *myLinks[4]{};
-    BYTE8 myBootLen{};
-    int myBootLinkNumber{};
+    std::atomic<BYTE8> myBootLen{};
+    std::atomic<int> myBootLinkNumber{};
 };
 
 
