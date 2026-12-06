@@ -1,0 +1,660 @@
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 1 - 11
+                      TITLE Transputer Hello World using the IServer protocol, as a secondary bootstrap.
+                      
+                      PAGE 60,132
+                      
+                      .TRANSPUTER
+                      
+                      INCLUDE         "boot/bootstrap.asm"
+                      ;
+                      ; Copyright (C) 2008-2023 Matt Gumbley, DevZendo.org http://devzendo.org
+                      ;
+                      ; Licensed under the Apache License, Version 2.0 (the "License");
+                      ; you may not use this file except in compliance with the License.
+                      ; You may obtain a copy of the License at
+                      ;
+                      ; http://www.apache.org/licenses/LICENSE-2.0
+                      ;
+                      ; Unless required by applicable law or agreed to in writing, software
+                      ; distributed under the License is distributed on an "AS IS" BASIS,
+                      ; WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+                      ; See the License for the specific language governing permissions and
+                      ; limitations under the License.
+                      ;
+                      ; ----------------------------------------------------------------------------
+                      ;
+                      ; Primary bootstrap routine to be INCLUDEd at the start of binaries that are
+                      ; larger than 255 bytes (the maximum size of code that can be loaded via a
+                      ; Transputer's built-in boot-from-link mechanism).
+                      ;
+                      ; The final binary will be larger than 255 bytes - and can be up to
+                      ; 255 + 4,294,967,295 bytes.
+                      ; The IServer will send all of it down the link. The first byte gives the
+                      ; length of this primary bootstrap. This primary bootstrap will then be read
+                      ; at MemStart, and executed. The final word Boot2Length (32 bits) at the end
+                      ; of this bootstrap declares the size of your larger program. You must declare
+                      ; the Boot2End symbol at the end of your code, and this is used to determine
+                      ; the size of your code.
+                      ;
+                      ; This primary bootloader initialises the Transputer, then reads Boot2Length
+                      ; bytes from the link starting at the Boot2Start location. After reading the
+                      ; rest of your binary, the primary bootloader jumps to Boot2Start.
+                      ;
+                      ; ----------------------------------------------------------------------------
+                      
+ = 80000070           MemStart        EQU     0x80000070
+ = 00F0               Boot1Length     EQU     Boot1End - Boot1Start
+ = FFFFFFFC           WordMask        EQU     0xFFFFFFFC  ; ~ByteSelectMask to get word part
+ = 0001               LowPriority     EQU     0x00000001
+                      
+ = 8000006F           ORG     MemStart - 1
+ 8000006F F0          DB      Boot1Length
+ = 80000070           ORG     MemStart
+                      
+ 80000070             Boot1Start:
+                      ;
+                      ; Workspace layout -----------------------------------------------------------
+                      ;
+ = 0006               OldIPtr         EQU     6
+ = 0005               OldWdesc        EQU     5
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 2 - 11
+ = 0004               LinkInAddress   EQU     4
+ = 0003               LinkOutAddress  EQU     3
+ = 0002               LoopEnd         EQU     2           ; LoopEnd/LoopValue must be together
+ = 0001               LoopValue       EQU     1           ; for the lend instruction to work.
+                      ; Workspace[0] cannot be used; outbyte uses it.
+                      
+                      ;
+                      ; Store initial boot state ---------------------------------------------------
+                      ; See Compiler Writer's Guide, p74
+                      ;
+                      ; After loading the primary boot code, Wdesc is set to the first
+                      ; location at the end of the primary boot code (| 1, to indicate
+                      ; low priority task).
+                      ; i.e. MemStart + Boot1Length + 1 = Boot2Start.
+                      ; There's space defined for the workspace in this boot loader just
+                      ; before there, so use that, rather than clobbering the secondary.
+                      ; Move Wdesc back from the end, to point to our declared space.
+ 80000070 60 B8       ajw		-((Boot2Start - Boot1Workspace) / 4)
+                      
+                      ; Store old registers.
+ 80000072 D6          stl		OldIPtr
+ 80000073 D5          stl		OldWdesc
+ 80000074 D4          stl		LinkInAddress
+                      
+                      ; Maybe store the debugging info saved in low memory? See
+                      ; The Transputer Handbook, p44. This is a copy of the high
+                      ; and low IPtr/WPtrs that's stored starting at MemStart.
+                      
+                      ; Derive LinkOutAddress
+ 80000075 74          ldl		LinkInAddress
+ 80000076 60 5C       ldnlp	-4
+ 80000078 D3          stl		LinkOutAddress
+                      
+                      ;
+                      ; Standard Transputer initialisation -----------------------------------------
+                      ;
+ = 80000024           TPtrLoc0        EQU     0x80000024
+ = 80000028           TPtrLoc1        EQU     0x80000028
+ = 0000               StartTime       EQU     0
+                      
+ 80000079 24 F2       mint                ; A=NotProcess.p = mint = 0x80000000
+ 8000007B 21 F8       sthf                ; initialize high priority queue front pointer
+ 8000007D 24 F2       mint
+ 8000007F 21 FC       stlf                ; initialize low priority process queue pointer
+                      ; This must be done before starting any processes or attempting any message passing.
+                      ; Because of the way queues are implemented there is no need to initialise the back
+                      ; pointers.
+                      ; Compiler Writer's Guide p75
+                      
+ 80000081 24 F2       mint
+ 80000083 67 20 20 20 ldc     TPtrLoc0    ; load high priority timer queue pointer offset
+ 80000087 20 20 22 44
+ 8000008B E0          stnl    0           ; initialize high priority timer queue
+ 8000008C 24 F2       mint
+ 8000008E 67 20 20 20 ldc     TPtrLoc1    ; load low priority timer queue pointer offset
+ 80000092 20 20 22 48
+ 80000096 E0          stnl    0           ; initialize high priority timer queue
+                      ; This must be done before any attempt to wait on the timer. Also before using the
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 3 - 11
+                      ; clock at any priority level, the timer must be started...
+                      
+ 80000097 40          ldc     StartTime   ; load time to initialize clocks at (usually zero)
+ 80000098 25 F4       sttimer             ; start the clocks
+                      
+ 8000009A 22 F9       testerr             ; clears the Error flag and HaltOnError flag
+ 8000009C 25 F7       clrhalterr          ; or use sethalterr here depending what you want
+                      
+ 8000009E 29 FC       fptesterr           ; Reset floating point error flag and set rounding mode to Round-to-Nearest
+                      
+ 800000A0 24 F2       mint                ; store NotProcess.p to Event channel
+ 800000A2 67 20 20 20 ldc     0x80000020
+ 800000A6 20 20 22 40
+ 800000AA E0          stnl    0
+ 800000AB 24 F2       mint                ; store NotProcess.p to Link 3 input channel
+ 800000AD 67 20 20 20 ldc     0x8000001C
+ 800000B1 20 20 21 4C
+ 800000B5 E0          stnl    0
+ 800000B6 24 F2       mint                ; store NotProcess.p to Link 2 input channel
+ 800000B8 67 20 20 20 ldc     0x80000018
+ 800000BC 20 20 21 48
+ 800000C0 E0          stnl    0
+ 800000C1 24 F2       mint                ; store NotProcess.p to Link 1 input channel
+ 800000C3 67 20 20 20 ldc     0x80000014
+ 800000C7 20 20 21 44
+ 800000CB E0          stnl    0
+ 800000CC 24 F2       mint                ; store NotProcess.p to Link 0 input channel
+ 800000CE 67 20 20 20 ldc     0x80000010
+ 800000D2 20 20 21 40
+ 800000D6 E0          stnl    0
+ 800000D7 24 F2       mint                ; store NotProcess.p to Link 3 output channel
+ 800000D9 67 20 20 20 ldc     0x8000000C
+ 800000DD 20 20 20 4C
+ 800000E1 E0          stnl    0
+ 800000E2 24 F2       mint                ; store NotProcess.p to Link 2 output channel
+ 800000E4 67 20 20 20 ldc     0x80000008
+ 800000E8 20 20 20 48
+ 800000EC E0          stnl    0
+ 800000ED 24 F2       mint                ; store NotProcess.p to Link 1 output channel
+ 800000EF 67 20 20 20 ldc     0x80000004
+ 800000F3 20 20 20 44
+ 800000F7 E0          stnl    0
+ 800000F8 24 F2       mint                ; store NotProcess.p to Link 0 output channel
+ 800000FA 67 20 20 20 ldc     0x80000000
+ 800000FE 20 20 20 40
+ 80000102 E0          stnl    0
+                      
+                      ;
+                      ; Read the secondary bootstrap from the link ---------------------------------
+                      ;
+                      
+                      ; Read in the code.
+                      ; The number of bytes is stored at Boot2Length.
+ 80000103 67 20 20 20 ldc		Boot2Start
+ 80000107 20 21 26 40
+ 8000010B 74          ldl		LinkInAddress
+ 8000010C 24 4C       ldc		Boot2Length - ll3
+ 8000010E 21 FB       ldpi
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 4 - 11
+ 80000110 30          ll3:			ldnl    0					; (a=length, b=channel, c=address)
+ 80000111 F7          in
+                      
+                      ; Optimise here? Areg is not affected by in, so still holds Boot2Length.
+                      
+                      ; Like the Transputer's initial conditions after boot from link,
+                      ; set the Wdesc to the first location after the secondary code
+                      ; (with lower two bits set to 01 => Low priority).
+                      ; Derive this from the Boot2Length.
+                      ; i.e. Wdesc = ((Boot2End - Boot1Workspace + 3) / 4)
+ 80000112 67 20 20 20 ldc     Boot2Length
+ 80000116 20 21 25 4C
+ 8000011A 30          ldnl    0
+ 8000011B 67 20 20 20 adc     Boot2Start
+ 8000011F 20 21 26 80
+                      ; Retain low priority.
+ 80000123 60 4C       ldc     WordMask
+ 80000125 24 F6       and
+ 80000127 41          ldc     LowPriority
+ 80000128 24 FB       or
+ 8000012A 23 FC       gajw
+                      
+                      ; Execute it.
+ 8000012C 67 20 20 20 ldc		Boot2Start
+ 80000130 20 21 26 40
+ 80000134 F6          gcall
+                      
+                      ALIGN	4
+                      ;
+                      ; Workspace
+                      ;
+ 80000138 00000000    DD  0   ; 80000138 Workspace[-2] used by out/in
+ 8000013C 00000000    DD  0   ; 8000013C Workspace[-1] used by out/in
+ 80000140             Boot1Workspace: ; (e.g. initially set to Boot2Start (0x80000160) then ajw'd to here: 0x80000140)
+ 80000140 00000000    DD  0   ; 80000140 Workspace[0] cannot be used; outbyte uses it.
+ 80000144 00000000    DD  0   ; 80000144 LoopValue for the lend instruction to work.
+ 80000148 00000000    DD  0   ; 80000148 LoopEnd - LoopEnd/LoopValue must be together
+ 8000014C 00000000    DD  0   ; 8000014C LinkOutAddress
+ 80000150 00000000    DD  0   ; 80000150 LinkInAddress
+ 80000154 00000000    DD  0   ; 80000154 OldWdesc
+ 80000158 00000000    DD  0   ; 80000158 OldIPtr
+                      
+                      ALIGN	4
+                      
+ 8000015C 000000A9    Boot2Length:    DD  Boot2End - Boot2Start
+ 80000160             Boot1End:
+                      
+ 80000160             Boot2Start:
+                      ; NB: Your code must define Boot2End at its end. The boot loader places Wdesc there.
+                      
+ 80000160 0C          j       MAIN
+                      
+ = 000F               REQ_PUTS        EQU 0x0f
+ = 0023               REQ_EXIT        EQU 0x23
+                      
+ = 0001               STDOUT_STREAMID EQU 0x01
+ = 80000000           LINK0_OUTPUT    EQU 0x80000000
+ = 80000010           LINK0_INPUT     EQU 0x80000010
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 5 - 11
+                      
+                      
+ 80000161             HWSTR:
+ 80000161 68 65 6C 6C DB      "hello world", 0x00 ; length 11
+ 80000165 6F 20 77 6F
+ 80000169 72 6C 64 00
+                      
+ 8000016D             MAIN:
+ 8000016D 21 20 B0    ajw     0x100    ; allow for 64 stack frames
+                      
+ 80000170 61 4D       ldc     HWSTR - _M1
+ 80000172 21 FB       ldpi
+ 80000174             _M1:
+                      
+                      ; a=800000FB (HWSTR), b=00000001 (irrelevant)
+ 80000174 94          call    putConsolePString
+                      ; a,b,c=irrelevant
+ 80000175 26 90       call    terminateIServer
+ 80000177 2C F2       terminate
+                      
+                      ; Stack effect notation used here:
+                      ; fun(a=A, b=B, c=C): (a=A', b=B', c=C')
+                      ; a, b, c are the three registers; A, B, C are their initial contents.
+                      ; A', B', C' are their return values (which may be A, B, C if these are still on the stack).
+                      ; Return values can be denoted as 'useless' indicating some internal value that's not useful to the caller.
+                      
+                      ; putConsolePString(a=string address, b=B, c=C): (a=, b=, c=)
+                      ; Precondition: string is <= 255 bytes long. Only a single protocol frame will be sent to the server; If the s
+                      ; is longer, this function could issue several frames for each segment. A future version could..
+                      ; If the string is empty, no frame is emitted.
+ 80000179             putConsolePString:
+ = 0004               PCPS_WLEN       EQU 4
+                      
+ = 0000               PPS_UNUSED      EQU 0 ; used by outbyte
+ = 0001               PPS_STRINGADDR  EQU 1
+ = 0002               PPS_STRINGLEN   EQU 2
+ = 0003               PPS_RESPONSE    EQU 3
+                      
+ 80000179 60 BC       ajw     -PCPS_WLEN
+                      
+                      ; Workspace following call here...
+                      ; -2 => used by out
+                      ; -1 => used by out
+                      ; 0 => used by outbyte
+                      ; 1 => PPS_STRINGADDR
+                      ; 2 => PPS_STRINGLEN
+                      ; 3 => PPS_RESPONSE
+                      ; 4 => (the return address)
+                      ; 5 => (old a, the string address, which we want)
+                      ; 6 => (old b)
+                      ; 7 => (old c, the link channel)
+                      ; get the old areg (string address) off the return stack
+ = 0005               WS_STR_ADDR EQU 0x05
+                      
+ 8000017B 75          ldl     WS_STR_ADDR
+                      ; (a=string address)
+                      
+                      ; Store the string pointer for later
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 6 - 11
+ 8000017C 25 FA       dup
+                      ; (a=string address, b=string address)
+ 8000017E D1          stl     PPS_STRINGADDR   ; TODO don't really need a separate WS element for this, it's at 0x04?
+                      ; (a=string address)
+                      
+ 8000017F 24 94       call    strlen
+                      ; (a=len)
+                      
+ 80000181 25 FA       dup
+                      ; (a=len, b=len)
+ 80000183 D2          stl     PPS_STRINGLEN
+                      ; (a=len)
+                      
+                      ; Frame length is 2 bytes (a short), then the data for the frame itself:
+                      ; 1 byte for frame type (REQ_PUTS)
+                      ; 4 bytes for stream id 0
+                      ; 2 bytes (short) for string length
+                      ; then <len> bytes of string.
+                      ; So, frame length is 7 + <len>. (The whole transmission includes the frame length short, so would be 9 + <len
+                      ; By chance our message has an odd length, so the whole frame will have an even length.
+ 80000184 87          adc     7
+                      ; (a=frame length)
+ 80000185 23 90       call    outshort0
+                      ; ()
+                      
+                      ; Output REQ_PUTS byte
+ 80000187 67 20 20 20 ldc     LINK0_OUTPUT
+ 8000018B 20 20 20 40
+                      ; (a=LINK0_OUTPUT)
+ 8000018F 4F          ldc     REQ_PUTS
+                      ; (a=REQ_PUTS, b=LINK0_OUTPUT)
+ 80000190 FE          outbyte
+                      ; ()
+                      
+                      ; Output Stdout stream id word32
+ 80000191 67 20 20 20 ldc     LINK0_OUTPUT
+ 80000195 20 20 20 40
+                      ; (a=LINK0_OUTPUT)
+ 80000199 41          ldc     STDOUT_STREAMID
+                      ; (a=STDOUT_STREAMID, b=LINK0_OUTPUT)
+ 8000019A FF          outword
+                      ; ()
+                      
+                      ; Output length word16
+ 8000019B 72          ldl     PPS_STRINGLEN
+                      ; (a=string length)
+ 8000019C 21 99       call    outshort0
+                      ; ()
+                      
+                      ; Output string data
+ 8000019E 71          ldl     PPS_STRINGADDR
+ 8000019F 67 20 20 20 ldc     LINK0_OUTPUT
+ 800001A3 20 20 20 40
+ 800001A7 72          ldl     PPS_STRINGLEN
+                      ; (a=string length; b=LINK0_OUTPUT, c=string address)
+ 800001A8 FB          out
+                      ; ()
+                      
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 7 - 11
+                      ; Read response word but ignore it
+ 800001A9 13          ldlp    PPS_RESPONSE
+ 800001AA 67 20 20 20 ldc     LINK0_INPUT
+ 800001AE 20 20 21 40
+ 800001B2 44          ldc     4
+ 800001B3 F7          in
+                      
+ 800001B4 B4          ajw     PCPS_WLEN
+ 800001B5 22 F0       ret
+                      
+                      ; Output the LSB and MSB of a short word to LINK0_OUTPUT.
+                      ; (a=short word): ()
+ 800001B7             outshort0:
+                      ; Workspace following call here...
+                      ; -2 => used by out
+                      ; -1 => used by out
+                      ; 0 => ret Iptr/used by outbyte (not out)
+                      ; 1 => WSOS0_WORD, the short to output which we want
+                      ; 2 => (old b)
+                      ; 3 => (old c)
+ = 0001               WSOS0_WORD EQU 0x01
+                      
+ 800001B7 67 20 20 20 ldc     LINK0_OUTPUT
+ 800001BB 20 20 20 40
+                      ; (a=link address)
+ 800001BF 11          ldlp    WSOS0_WORD
+                      ; (a=address of short word, b=link address)
+ 800001C0 F0          rev
+                      ; (a=link address, b=address of short word)
+ 800001C1 42          ldc     2
+                      ; (a=length=2, b=link address, c=address of short word)
+ 800001C2 FB          out
+ 800001C3 22 F0       ret
+                      
+                      ; strlen(a=string address): (a=length)
+ 800001C5             strlen: ; look, no workspace!! all registers!
+                      
+                      ; get the old areg (string address) off the return stack
+                      ; this routine is workspace free, so no ajw....
+ 800001C5 71          ldl     0x01
+                      
+ 800001C6 40          ldc     0
+                      ; (a=length (0), b=string address)
+ 800001C7             _sl_loop:
+ 800001C7 F0          rev
+                      ; (a=string address, b=length)
+ 800001C8 25 FA       dup
+                      ; (a=string address, b=string address, c=length)
+ 800001CA F1          lb
+                      ; (a=char, b=string address, c=length)
+ 800001CB A5          cj      _sl_end
+                      
+                      ; (a=string address, b=length)
+                      ; not end of string
+ 800001CC 81          adc     1
+                      ; (a=string address+1, b=length)
+ 800001CD F0          rev
+                      ; (a=length, b=string address+1)
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 8 - 11
+ 800001CE 81          adc     1
+                      ; (a=length+1, b=string address+1)
+ 800001CF 60 06       j       _sl_loop
+                      
+ 800001D1             _sl_end:
+                      ; (a=char, b=string address, c=length)
+ 800001D1 27 F9       pop
+                      ; (a=string address, b=length, c=char)
+ 800001D3 27 F9       pop
+                      ; (a=length, b=char, c=string address)
+ 800001D5 22 F0       ret
+                      
+ 800001D7             terminateIServer:
+ = 0002               TIS_WLEN        EQU 2
+                      
+ = 0000               TIS_UNUSED      EQU 0 ; used by outbyte/outword
+ = 0001               TIS_RESPONSE    EQU 1
+                      
+ 800001D7 60 BE       ajw     -TIS_WLEN
+                      
+                      ; Workspace following call here...
+                      ; -2 => used by out
+                      ; -1 => used by out
+                      ; 0 => used by outbyte
+                      ; 1 => TIS_RESPONSE
+                      ; 2 => (the return address)
+                      ; 3 => (old a)
+                      ; 4 => (old b)
+                      ; 5 => (old c)
+                      
+                      ; Frame length is 2 bytes (a short), then the data for the frame itself:
+                      ; 1 byte for frame type (REQ_PUTS)
+                      ; 4 bytes for exit code 0
+                      ; So, frame length is 5. (The whole transmission includes the frame length short, so would be 7.
+                      ; By chance our message has an odd length, so the whole frame will have an even length.
+ 800001D9 46          ldc     6 ; pad to even
+                      ; (a=frame length)
+ 800001DA 62 9B       call    outshort0
+                      ; ()
+                      
+                      ; Output REQ_EXIT byte
+ 800001DC 67 20 20 20 ldc     LINK0_OUTPUT
+ 800001E0 20 20 20 40
+                      ; (a=LINK0_OUTPUT)
+ 800001E4 22 43       ldc     REQ_EXIT
+                      ; (a=REQ_EXIT, b=LINK0_OUTPUT)
+ 800001E6 FE          outbyte
+                      ; ()
+                      
+                      ; Output exit code 0
+ 800001E7 67 20 20 20 ldc     LINK0_OUTPUT
+ 800001EB 20 20 20 40
+                      ; (a=LINK0_OUTPUT)
+ 800001EF 40          ldc     0
+                      ; (a=0, b=LINK0_OUTPUT)
+ 800001F0 FF          outword
+                      ; ()
+                      
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                             Page 9 - 11
+                      ; Output pad byte
+ 800001F1 67 20 20 20 ldc     LINK0_OUTPUT
+ 800001F5 20 20 20 40
+                      ; (a=LINK0_OUTPUT)
+ 800001F9 40          ldc     0
+                      ; (a=0, b=LINK0_OUTPUT)
+ 800001FA FE          outbyte
+                      ; ()
+                      
+                      ; Read (and ignore) IServer response into TIS_RESPONSE
+ 800001FB 11          ldlp    TIS_RESPONSE
+                      ; (a=&TIS_RESPONSE)
+ 800001FC 67 20 20 20 ldc     LINK0_INPUT
+ 80000200 20 20 21 40
+                      ; (a=link0 b=&TIS_RESPONSE)
+ 80000204 44          ldc     4
+                      ; (a=len=4 b=link0 c=&TIS_RESPONSE)
+ 80000205 F7          in
+                      
+ 80000206 B2          ajw     TIS_WLEN
+ 80000207 22 F0       ret
+                      
+ 80000209             Boot2End:
+                      END
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                            Page 10 - 11
+Symbol Table - by Name
+BOOT1END             80000160
+BOOT1LENGTH          000000F0
+BOOT1START           80000070
+BOOT1WORKSPACE       80000140
+BOOT2END             80000209
+BOOT2LENGTH          8000015C
+BOOT2START           80000160
+HWSTR                80000161
+LINK0_INPUT          80000010
+LINK0_OUTPUT         80000000
+LINKINADDRESS        00000004
+LINKOUTADDRESS       00000003
+LL3                  80000110
+LOOPEND              00000002
+LOOPVALUE            00000001
+LOWPRIORITY          00000001
+MAIN                 8000016D
+MEMSTART             80000070
+OLDIPTR              00000006
+OLDWDESC             00000005
+OUTSHORT0            800001B7
+PCPS_WLEN            00000004
+PPS_RESPONSE         00000003
+PPS_STRINGADDR       00000001
+PPS_STRINGLEN        00000002
+PPS_UNUSED           00000000
+PUTCONSOLEPSTRING    80000179
+REQ_EXIT             00000023
+REQ_PUTS             0000000F
+STARTTIME            00000000
+STDOUT_STREAMID      00000001
+STRLEN               800001C5
+TERMINATEISERVER     800001D7
+TIS_RESPONSE         00000001
+TIS_UNUSED           00000000
+TIS_WLEN             00000002
+TPTRLOC0             80000024
+TPTRLOC1             80000028
+WORDMASK             FFFFFFFC
+WSOS0_WORD           00000001
+WS_STR_ADDR          00000005
+_M1                  80000174
+_SL_END              800001D1
+_SL_LOOP             800001C7
+
+Symbol Table - by Address
+LINK0_OUTPUT         80000000
+LINK0_INPUT          80000010
+TPTRLOC0             80000024
+TPTRLOC1             80000028
+MEMSTART             80000070
+BOOT1START           80000070
+LL3                  80000110
+BOOT1WORKSPACE       80000140
+BOOT2LENGTH          8000015C
+BOOT1END             80000160
+BOOT2START           80000160
+DevZendo.org Macro Assembler 0.0.3-SNAPSHOT                                                                      21/12/2026 21:24:45
+Transputer Hello World using the IServer protocol, as a secondary bootstrap.                                            Page 11 - 11
+HWSTR                80000161
+MAIN                 8000016D
+_M1                  80000174
+PUTCONSOLEPSTRING    80000179
+OUTSHORT0            800001B7
+STRLEN               800001C5
+_SL_LOOP             800001C7
+_SL_END              800001D1
+TERMINATEISERVER     800001D7
+BOOT2END             80000209
+WORDMASK             FFFFFFFC
+STARTTIME            00000000
+PPS_UNUSED           00000000
+TIS_UNUSED           00000000
+TIS_RESPONSE         00000001
+WSOS0_WORD           00000001
+LOOPVALUE            00000001
+PPS_STRINGADDR       00000001
+STDOUT_STREAMID      00000001
+LOWPRIORITY          00000001
+PPS_STRINGLEN        00000002
+TIS_WLEN             00000002
+LOOPEND              00000002
+PPS_RESPONSE         00000003
+LINKOUTADDRESS       00000003
+PCPS_WLEN            00000004
+LINKINADDRESS        00000004
+OLDWDESC             00000005
+WS_STR_ADDR          00000005
+OLDIPTR              00000006
+REQ_PUTS             0000000F
+REQ_EXIT             00000023
+BOOT1LENGTH          000000F0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
