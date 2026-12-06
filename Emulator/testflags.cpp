@@ -70,6 +70,8 @@ TEST(TestFlags, ZeroFlags) {
     EXPECT_EQ(GET_FLAGS(), 0);
 }
 
+// Plain version:   36043917ns
+// Atomic version: 133882041ns
 TEST(TestFlags, FlagsBenchmark) {
     ZERO_FLAGS();
     const auto start = std::chrono::high_resolution_clock::now();
