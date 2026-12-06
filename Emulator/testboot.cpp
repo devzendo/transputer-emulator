@@ -46,7 +46,7 @@ protected:
         setLogLevel(LOGLEVEL_DEBUG);
         // Flags is a global, so needs completely blanking before each test! Else the terminate flag won't be isolated
         // between tests.
-        flags = 0;
+        ZERO_FLAGS();
         SET_FLAGS(DebugFlags_LinkComms | MemAccessDebug_Full | DebugFlags_TerminateOnMemViol);
         logDebug("SetUp start");
 	    myMemory = new Memory();

@@ -150,13 +150,15 @@
                      EmulatorState_QueueInstruction | \
                      EmulatorState_Interrupt))
 
-extern WORD32 flags;
-
 bool IS_FLAG_SET(WORD32 test);
 bool IS_FLAG_CLEAR(WORD32 test);
 void SET_FLAGS(WORD32 set);
+void SET_ONLY_FLAGS(WORD32 set);
 void CLEAR_FLAGS(WORD32 clear);
-
+void MASK_FLAGS(WORD32 mask);
+void ZERO_FLAGS();
+WORD32 FLAGS_MASKED_WITH(WORD32 test);
+WORD32 GET_FLAGS();
 
 #endif // FLAGS_H
 

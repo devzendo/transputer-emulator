@@ -440,7 +440,7 @@ int main() {
 #endif
 	ramSize = DefaultMemSize;
 	romSize = 0;
-	flags = 0;
+	ZERO_FLAGS();
 
 #ifdef EMBEDDED
 	int logLevel = LOGLEVEL_INFO;

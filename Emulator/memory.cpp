@@ -169,7 +169,7 @@ BYTE8 Memory::getByte(WORD32 addr) {
 			myHighestAccess = addr;
 		}
 		b = myMemory[addr - InternalMemStart];
-		if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 #ifdef DESKTOP
 			logDebugF("R 1 [%08X]%s=%02X (%c)", addr, mySymbolTable->possibleSymbolString(addr).c_str(), b, isprint(b) ? b : '?');
 #else
@@ -180,7 +180,7 @@ BYTE8 Memory::getByte(WORD32 addr) {
 		myCurrentCycles += 1;
 		// not tracking highest ROM access here
 		b = myReadOnlyMemory[addr - myROMStart];
-		if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 #ifdef DESKTOP
 			logDebugF("R 1 [%08X]%s=%02X (%c)", addr, mySymbolTable->possibleSymbolString(addr).c_str(), b, isprint(b) ? b : '?');
 #else
@@ -215,7 +215,7 @@ BYTE8 Memory::getInstruction(WORD32 addr) {
 			myHighestAccess = addr;
 		}
 		b = myMemory[addr - InternalMemStart];
-		if ((flags & DebugFlags_MemAccessDebugLevel) == MemAccessDebug_Full) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) == MemAccessDebug_Full) {
 #ifdef DESKTOP
 			logDebugF("I 1 [%08X]%s=%02X", addr, mySymbolTable->possibleSymbolString(addr).c_str(), b);
 #else
@@ -226,7 +226,7 @@ BYTE8 Memory::getInstruction(WORD32 addr) {
 		myCurrentCycles += 1;
 		// not tracking highest ROM access here
 		b = myReadOnlyMemory[addr - myROMStart];
-		if ((flags & DebugFlags_MemAccessDebugLevel) == MemAccessDebug_Full) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) == MemAccessDebug_Full) {
 #ifdef DESKTOP
 			logDebugF("I 1 [%08X]%s=%02X", addr, mySymbolTable->possibleSymbolString(addr).c_str(), b);
 #else
@@ -260,7 +260,7 @@ void Memory::setByte(WORD32 addr, BYTE8 value) {
 			myHighestAccess = addr;
 		}
 		myMemory[addr - InternalMemStart] = value;
-		if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 #ifdef DESKTOP
 			logDebugF("W 1 [%08X]%s=%02X", addr, mySymbolTable->possibleSymbolString(addr).c_str(), value);
 #else
@@ -313,7 +313,7 @@ WORD32 Memory::getWord(WORD32 addr) {
 		// always stored in memory in little-endian form, as on a real
 		// Transputer. LSB first MSB last
 		w = (b[3] << 24) | (b[2] << 16) | (b[1] << 8) | b[0];
-		if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 #ifdef DESKTOP
 			logDebugF("R 4 [%08X]%s=%08X%s", addr, mySymbolTable->possibleSymbolString(addr).c_str(), w, mySymbolTable->possibleSymbolString(w).c_str());
 #else
@@ -328,7 +328,7 @@ WORD32 Memory::getWord(WORD32 addr) {
 		// always stored in memory in little-endian form, as on a real
 		// Transputer. LSB first MSB last
 		w = (b[3] << 24) | (b[2] << 16) | (b[1] << 8) | b[0];
-		if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 #ifdef DESKTOP
 			logDebugF("R 4 [%08X]%s=%08X%s", addr, mySymbolTable->possibleSymbolString(addr).c_str(), w, mySymbolTable->possibleSymbolString(w).c_str());
 #else
@@ -369,7 +369,7 @@ void Memory::setWord(WORD32 addr, WORD32 value) {
 		b[1] = (value & 0x0000ff00) >> 8;
 		b[2] = (value & 0x00ff0000) >> 16;
 		b[3] = (value & 0xff000000) >> 24;
-		if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+		if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 #ifdef DESKTOP
 			logDebugF("W 4 [%08X]%s=%08X%s", addr, mySymbolTable->possibleSymbolString(addr).c_str(), value, mySymbolTable->possibleSymbolString(value).c_str());
 #else
@@ -463,13 +463,13 @@ void Memory::blockCopy(WORD32 len, WORD32 srcAddr, WORD32 destAddr) {
 				myHighestAccess = sA;
 			}
 			b = myMemory[sA - InternalMemStart];
-			if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+			if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 				logDebugF("R 1 [%08X]=%02X", sA, b);
 			}
 		} else if (myROMPresent && sA >= myROMStart && sA <= MaxINT) {
 			// not tracking highest ROM access
 			b = myReadOnlyMemory[sA - myROMStart];
-			if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+			if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 				logDebugF("R 1 [%08X]=%02X", sA, b);
 			}
 		} else {
@@ -487,7 +487,7 @@ void Memory::blockCopy(WORD32 len, WORD32 srcAddr, WORD32 destAddr) {
 				myHighestAccess = dA;
 			}
 			myMemory[dA - InternalMemStart] = b;
-			if ((flags & DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
+			if (FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel) != MemAccessDebug_No) {
 				logDebugF("W 1 [%08X]=%02X", dA, b);
 			}
 		} else if (myROMPresent && dA >= myROMStart && dA <= MaxINT) {

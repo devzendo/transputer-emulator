@@ -38,7 +38,7 @@ protected:
 
     void SetUp() override {
         setLogLevel(LOGLEVEL_DEBUG);
-        flags = 0;
+        ZERO_FLAGS();
         logDebug("SetUp start");
         myMemory = new Memory();
         if (!myMemory->initialise(2048)) {

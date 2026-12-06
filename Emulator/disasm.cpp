@@ -443,7 +443,7 @@ static const char *disassembleIndirectInstName(WORD32 Oreg, WORD32 Areg) {
 char *disassembleIndirectOperation(WORD32 Oreg, WORD32 Areg) {
 	static char buf[255];
 	buf[0] = '\0';
-	if ((flags & DebugFlags_DebugLevel) >= Debug_OprCodes) {
+	if (FLAGS_MASKED_WITH(DebugFlags_DebugLevel) >= Debug_OprCodes) {
 #if defined(PLATFORM_OSX) || defined(PLATFORM_LINUX) || defined(PLATFORM_PICO)
 		snprintf(buf, 255, " (O=#%08X) ", Oreg);
 #elif defined(PLATFORM_WINDOWS)
@@ -451,7 +451,7 @@ char *disassembleIndirectOperation(WORD32 Oreg, WORD32 Areg) {
 #endif
 	}
 	if (Oreg == O_fpentry) {
-		if ((flags & DebugFlags_DebugLevel) >= Debug_OprCodes) {
+		if (FLAGS_MASKED_WITH(DebugFlags_DebugLevel) >= Debug_OprCodes) {
 #if defined(PLATFORM_OSX) || defined(PLATFORM_LINUX) || defined(PLATFORM_PICO)
 			snprintf(buf, 255, " (fpentry A=#%08X) ", Areg);
 #elif defined(PLATFORM_WINDOWS)

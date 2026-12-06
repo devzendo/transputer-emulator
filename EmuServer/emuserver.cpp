@@ -362,7 +362,7 @@ int main(int argc, char *argv[]) {
     monitorLink = false;
     finished = false;
     int exitCode = 0;
-	flags = 0;
+	ZERO_FLAGS();
 
     if (!processCommandLine(argc, argv)) {
         cleanup();

@@ -234,7 +234,7 @@ void CPU::DumpeForthDiagnostics(int logLevel) {
 	}
 
 	// Turn off memory access diagnostics while we access memory...
-	WORD32 oldflags = flags & DebugFlags_MemAccessDebugLevel;
+	WORD32 oldflags = FLAGS_MASKED_WITH(DebugFlags_MemAccessDebugLevel);
 	CLEAR_FLAGS(DebugFlags_MemAccessDebugLevel);
 
 	// eForth registers from the workspace...
@@ -437,7 +437,7 @@ void CPU::disassembleCurrInstruction(int logLevel) {
 	switch (Instruction) {
 		case D_pfix:
 		case D_nfix:
-			if ((flags & DebugFlags_DebugLevel) >= Debug_OprCodes) {
+			if (FLAGS_MASKED_WITH(DebugFlags_DebugLevel) >= Debug_OprCodes) {
 				// The IPtr of this instruction is needed for prefixes
 #ifdef DESKTOP
 				logFormat(logLevel, "#%08X%s: %s", IPtr - 1, 
@@ -451,8 +451,8 @@ void CPU::disassembleCurrInstruction(int logLevel) {
 			}
 			break;
 		case D_opr:
-			if ((flags & DebugFlags_DebugLevel) >= Debug_Disasm) {
-				if ((flags & DebugFlags_DebugLevel) >= Debug_OprCodes) {
+			if (FLAGS_MASKED_WITH(DebugFlags_DebugLevel) >= Debug_Disasm) {
+				if (FLAGS_MASKED_WITH(DebugFlags_DebugLevel) >= Debug_OprCodes) {
 #ifdef DESKTOP
 					logFormat(logLevel, ">%08X%s: %s", IPtr - 1,
 							mySymbolTable->possibleSymbol(IPtr - 1),
@@ -470,8 +470,8 @@ void CPU::disassembleCurrInstruction(int logLevel) {
 			}
 			break;
 		default: // another direct instruction
-			if ((flags & DebugFlags_DebugLevel) >= Debug_Disasm) {
-				if ((flags & DebugFlags_DebugLevel) >= Debug_OprCodes) {
+			if (FLAGS_MASKED_WITH(DebugFlags_DebugLevel) >= Debug_Disasm) {
+				if (FLAGS_MASKED_WITH(DebugFlags_DebugLevel) >= Debug_OprCodes) {
 #ifdef DESKTOP
 					logFormat(logLevel, ">%08X%s: %s", IPtr - 1,
 							mySymbolTable->possibleSymbol(IPtr - 1),
@@ -493,26 +493,27 @@ void CPU::disassembleCurrInstruction(int logLevel) {
 }
 
 void dumpFlags() {
+	const WORD32 flags = GET_FLAGS();
 	logInfoF("F %08X", flags);
-	if (IS_FLAG_SET(EmulatorState_ErrorFlag))
+	if (flags & EmulatorState_ErrorFlag)
 		logInfo("-- ERROR");
-	if (IS_FLAG_SET(EmulatorState_HaltOnError))
+	if (flags & EmulatorState_HaltOnError)
 		logInfo("-- HALT ON ERROR");
-	if (IS_FLAG_SET(EmulatorState_FErrorFlag))
+	if (flags & EmulatorState_FErrorFlag)
 		logInfo("-- FLOATING POINT ERROR");
-	if (IS_FLAG_SET(EmulatorState_J0Break))
+	if (flags & EmulatorState_J0Break)
 		logInfo("-- JUMP 0 BREAK");
-	if (IS_FLAG_SET(EmulatorState_DeschedulePending))
+	if (flags & EmulatorState_DeschedulePending)
 		logInfo("-- DESCHEDULE PENDING");
-	if (IS_FLAG_SET(EmulatorState_DescheduleRequired))
+	if (flags & EmulatorState_DescheduleRequired)
 		logInfo("-- DESCHEDULE REQUIRED");
-	if (IS_FLAG_SET(EmulatorState_Interrupt))
+	if (flags & EmulatorState_Interrupt)
 		logInfo("-- INTERRUPT");
-	if (IS_FLAG_SET(EmulatorState_BadInstruction))
+	if (flags & EmulatorState_BadInstruction)
 		logInfo("-- BAD INSTRUCTION");
-	if (IS_FLAG_SET(EmulatorState_QueueInstruction))
+	if (flags & EmulatorState_QueueInstruction)
 		logInfo("-- QUEUE INSTRUCTION");
-	if (IS_FLAG_SET(EmulatorState_TimerInstruction))
+	if (flags & EmulatorState_TimerInstruction)
 		logInfo("-- TIMER INSTRUCTION");
 }
 
@@ -682,8 +683,8 @@ void CPU::interpret(void) {
 #endif
 		}
 		// Clear pre-execute flags
-		flags &= FlagMask;
-		flags |= InterpFlagSet;
+		MASK_FLAGS(FlagMask);
+		SET_FLAGS(InterpFlagSet);
 	} else {
 		bool hitBreakpoint = IS_FLAG_SET(EmulatorState_BreakpointInstruction) ||
 							 BreakpointAddresses.count(IPtr) == 1;
@@ -715,8 +716,8 @@ void CPU::interpret(void) {
 #endif // EMBEDDED
 
 		// Clear pre-execute flags
-		flags &= FlagMask;
-		flags |= InterpFlagSet;
+		MASK_FLAGS(FlagMask);
+		SET_FLAGS(InterpFlagSet);
 		// No schedule required as of yet. This will point to a process's
 		// workspace if that process should be scheduled, after the
 		// instruction has executed. 0 is a valid workspace, so initialise this to NotProcess_p (mint).
@@ -2073,10 +2074,12 @@ void CPU::interpret(void) {
 						break;
 
 					case O_testlds:
-						PUSH(flags);
+						// TODO this must change to only affect the CPU flags, not the emulator flags
+						PUSH(GET_FLAGS());
 						break;
 					case O_teststs:
-						flags = POP();
+						// TODO this must change to only affect the CPU flags, not the emulator flags
+						SET_ONLY_FLAGS(POP());
 						break;
 					case O_testhardchan:
 						// Parachute software link abstraction does not
@@ -2510,23 +2513,24 @@ void CPU::interpret(void) {
 	// correct value for IPtr gets output... 
 	if (Instruction != D_pfix && Instruction != D_nfix) {
 		InstructionStartIPtr = IPtr;
+		const WORD32 flags = GET_FLAGS();
 		if ((flags & DebugFlags_DebugLevel) >= Debug_DisRegs) {
 			DumpRegs(LOGLEVEL_DEBUG);
-			if (IS_FLAG_SET(EmulatorState_QueueInstruction))
+			if (flags & EmulatorState_QueueInstruction)
 				DumpQueueRegs(LOGLEVEL_DEBUG);
-			if (IS_FLAG_SET(EmulatorState_TimerInstruction))
+			if (flags & EmulatorState_TimerInstruction)
 				DumpClockRegs(LOGLEVEL_DEBUG, InstCycles + MemCycles);
-			if (IS_FLAG_SET(DebugFlags_eForth))
+			if (flags & DebugFlags_eForth)
 				DumpeForthDiagnostics(LOGLEVEL_DEBUG);
 		}
-		if (IS_FLAG_SET(DebugFlags_DebugLevel | DebugFlags_Monitor)) {
+		if (flags & (DebugFlags_DebugLevel | DebugFlags_Monitor)) {
 			logFormat(LOGLEVEL_DEBUG, "");
 		}
 	}
 #endif
 
 	// Halt-On-Error and Error flags => terminate
-	if ((flags & (EmulatorState_ErrorFlag | EmulatorState_HaltOnError)) ==
+	if (FLAGS_MASKED_WITH(EmulatorState_ErrorFlag | EmulatorState_HaltOnError) ==
 		       (EmulatorState_ErrorFlag | EmulatorState_HaltOnError)) {
 		SET_FLAGS(EmulatorState_Terminate);
 		logWarn("Halt-On-Error and Error set. Stopping.");
@@ -2580,10 +2584,10 @@ void CPU::_emulate_prologue(const bool bootFromROM) {
 	// the start instruction, in Transputer Instruction Set - Appendix.
 	// That does not include the descheduling bits, FErrorFlag, and does
 	// include the EnableJ0Break flag.
-	flags = flags & (~(EmulatorState_ErrorFlag | EmulatorState_FErrorFlag |
-						EmulatorState_HaltOnError |
-						EmulatorState_DeschedulePending |
-						EmulatorState_DescheduleRequired));
+	CLEAR_FLAGS(EmulatorState_ErrorFlag | EmulatorState_FErrorFlag |
+				EmulatorState_HaltOnError |
+				EmulatorState_DeschedulePending |
+				EmulatorState_DescheduleRequired);
 	// Set queue pointers to magic values
 	HiHead = HiTail = LoHead = LoTail = 0xDEADF00D;
 	// Initialise monitor
@@ -2597,6 +2601,7 @@ void CPU::_emulate_prologue(const bool bootFromROM) {
 	//
 	InstructionStartIPtr = IPtr;
 
+	const WORD32 flags = GET_FLAGS();
 	if ((flags & DebugFlags_DebugLevel) >= Debug_DisRegs) {
 		DumpRegs(LOGLEVEL_DEBUG);
 	}
@@ -2609,14 +2614,15 @@ void CPU::_emulate_prologue(const bool bootFromROM) {
 
 	// For speed, what flags do we turn on before interpreting each instruction?
 	InterpFlagSet = 0;
-	if (IS_FLAG_SET(DebugFlags_Clocks))
+	if (flags & DebugFlags_Clocks)
 		InterpFlagSet |= EmulatorState_TimerInstruction;
-	if (IS_FLAG_SET(DebugFlags_Queues))
+	if (flags & DebugFlags_Queues)
 		InterpFlagSet |= EmulatorState_QueueInstruction;
 }
 
 void CPU::_emulate_loop() {
 	logDebug("---- Starting Emulation ----");
+	logDebugF("Flags are 0x%08X", GET_FLAGS());
 	while (IS_FLAG_CLEAR(EmulatorState_Terminate)) {
 		interpret();
 	}
@@ -2625,6 +2631,7 @@ void CPU::_emulate_loop() {
 
 void CPU::_emulate_epilogue() {
 	logDebug("_emulate_epilogue");
+	const WORD32 flags = GET_FLAGS();
 	if ((flags & DebugFlags_DebugLevel) >= Debug_DisRegs) {
 		DumpRegs(LOGLEVEL_DEBUG);
 	}
