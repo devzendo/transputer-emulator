@@ -178,11 +178,27 @@ int CommLink::getLinkType() {
 }
 
 bool CommLink::readAvailable() {
-    return true; // TODO AVAIL
+    DWORD errors = 0;
+    COMSTAT status{};
+    // side-effecting: clears error status?
+    if (!ClearCommError(myHandle, &errors, &status)) {
+        snprintf(myMsgbuf, COM_MSGBUF_SIZE, "readAvailable: Could not clear comm status of COM %s: %s", myComName.c_str(), GetLastErrorStdStr().c_str());
+        logWarn(myMsgbuf);
+        return false;
+    }
+    return status.cbInQue > 0;
 }
 
 bool CommLink::writeAvailable() {
-    return true; // TODO AVAIL
+    // COMSTAT cbOutQue - only available for asynchronous IO, with FILE_FLAG_OVERLAPPED.
+    // COMMPROP dwCurrentTxQueue may be unreliable, depending on driver.
+    COMMPROP prop{};
+    if (!GetCommProperties(myHandle, &prop)) {
+        snprintf(myMsgbuf, COM_MSGBUF_SIZE, "writeAvailable: Could not get comm properties of COM %s: %s", myComName.c_str(), GetLastErrorStdStr().c_str());
+        logWarn(myMsgbuf);
+        return false;
+    }
+    return prop.dwCurrentTxQueue > 0;
 }
 
 void CommLink::writeFlush() {
