@@ -70,6 +70,8 @@ void usb_poll();
 
 void usb_link_write(uint8_t *buf, uint32_t size);
 uint32_t usb_link_read(uint8_t *buf, uint32_t size);
+uint32_t usb_link_read_available();
+uint32_t usb_link_write_available();
 void usb_link_flush();
 
 bool usb_log_device_connected();

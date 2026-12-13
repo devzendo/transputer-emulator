@@ -63,11 +63,11 @@ int PicoUSBSerialLink::getLinkType() {
 }
 
 bool PicoUSBSerialLink::readAvailable() {
-    return true; // TODO
+    return usb_link_read_available() > 0;
 }
 
 bool PicoUSBSerialLink::writeAvailable() {
-    return true; // TODO
+    return usb_link_write_available() > 0;
 }
 
 void PicoUSBSerialLink::writeFlush() {

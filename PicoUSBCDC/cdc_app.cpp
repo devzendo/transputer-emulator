@@ -244,6 +244,14 @@ uint32_t _usb_read(uint8_t itf, uint8_t *buf, uint32_t size) {
     return size; // bit of a kludge...
 }
 
+uint32_t usb_link_read_available() {
+    return tud_cdc_n_available(LINK_ITF);
+}
+
+uint32_t usb_link_write_available() {
+    return tud_cdc_n_write_available(LINK_ITF);
+}
+
 void usb_link_write(uint8_t *buf, uint32_t size) {
     _usb_write(LINK_ITF, buf, size);
 }
