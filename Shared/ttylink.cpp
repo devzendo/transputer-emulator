@@ -132,11 +132,44 @@ int TTYLink::getLinkType() {
 }
 
 bool TTYLink::readAvailable() {
-    return true; // TODO AVAIL
+    fd_set rfds;
+    timeval tv{};
+    FD_ZERO(&rfds);
+    FD_SET(myFD, &rfds);
+    tv.tv_sec = 0;
+    tv.tv_usec = 0;
+    const int retval = select(myFD + 1, &rfds, nullptr, nullptr, &tv);
+    if (retval == -1) {
+        snprintf(myMsgbuf, TTY_MSGBUF_SIZE, "Link %d Could not select read TTY FD#%d: %s", myLinkNo, myFD, strerror(errno));
+        logWarn(myMsgbuf);
+        return false; // Safe?
+    }
+    const bool avail = FD_ISSET(myFD, &rfds);
+    if (bDebug) {
+        logDebugF("Link %d R available", myLinkNo);
+    }
+    return avail;
+
 }
 
 bool TTYLink::writeAvailable() {
-    return true; // TODO AVAIL
+    fd_set wfds;
+    timeval tv{};
+    FD_ZERO(&wfds);
+    FD_SET(myFD, &wfds);
+    tv.tv_sec = 0;
+    tv.tv_usec = 0;
+    const int retval = select(myFD + 1, nullptr, &wfds, nullptr, &tv);
+    if (retval == -1) {
+        snprintf(myMsgbuf, TTY_MSGBUF_SIZE, "Link %d: Could not select write TTY FD#%d: %s", myLinkNo, myFD, strerror(errno));
+        logWarn(myMsgbuf);
+        return false; // Safe?
+    }
+    const bool avail = FD_ISSET(myFD, &wfds);
+    if (bDebug) {
+        logDebugF("Link %d W available", myLinkNo);
+    }
+    return avail;
 }
 
 void TTYLink::writeFlush() {
