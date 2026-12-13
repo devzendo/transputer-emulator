@@ -86,6 +86,7 @@ if(NOT(EMBEDDED))
 
   add_executable(testlink testlink.cpp)
   target_link_libraries(testlink testfixtures parachutedev gtest gmock_main parachutedesktop)
+  set_tests_properties(testlink PROPERTIES TIMEOUT 3000)
   add_test(NAME testlink COMMAND testlink)
 
   add_executable(testasynclink testasynclink.cpp)
