@@ -93,6 +93,7 @@ Another hiatus from Dec 2025 to Mar 2026.
   * Links 2 and 3 are not provided
   * Diagnostics output also over a second USB CDC port. All log calls go out over this port.
   * The memory/flash use is quantified.
+* Added a Pi Pico 'link adapter' that adapts a GPIO link to USB CDC.
 * The IServer has a link that can run over a TTY (Linux/macOS) or COM port (Windows) to connect to a Pi
   Pico emulator.
 * The Peek/Poke/Boot protocol can now be received and handled over any link. The input link address is provided in Creg.
