@@ -16,30 +16,34 @@
 #include "ringbuffer.h"
 #include "log.h"
 
-static const std::size_t MEMSIZE = 8;
+static constexpr std::size_t MEMSIZE = 8;
 
-class RingBufferTest : public ::testing::Test {
-protected:
-	void SetUp() override {
-		if ((memory = (char *)malloc(MEMSIZE)) == nullptr) {
-			logError("Out of memory in SetUp");
-			return;
+namespace {
+	class RingBufferTest : public ::testing::Test {
+	protected:
+		void SetUp() override {
+			if ((memory = static_cast<char *>(malloc(MEMSIZE))) == nullptr) {
+				logError("Out of memory in SetUp");
+				return;
+			}
+			ringBuffer = new RingBuffer<char>(memory, MEMSIZE, '\0');
 		}
-		ringBuffer = new RingBuffer(memory, MEMSIZE);
-	}
 
-	void TearDown() override {
-		delete ringBuffer;
-		delete memory;
-	}
+		void TearDown() override {
+			delete ringBuffer;
+			delete memory;
+		}
 
-	RingBuffer *ringBuffer = nullptr;
-	char *memory = nullptr;
-};
+		RingBuffer<char> *ringBuffer = nullptr;
+		char *memory = nullptr;
+	};
+}
 
 
 TEST_F(RingBufferTest, Start)
 {
+	EXPECT_TRUE(ringBuffer->empty());
+	EXPECT_FALSE(ringBuffer->wrapping());
 	EXPECT_NE(ringBuffer, nullptr);
 	EXPECT_EQ(ringBuffer->pop(), '\0');
 }
@@ -47,6 +51,8 @@ TEST_F(RingBufferTest, Start)
 TEST_F(RingBufferTest, SingleChar)
 {
 	ringBuffer->push('a');
+	EXPECT_FALSE(ringBuffer->empty());
+	EXPECT_FALSE(ringBuffer->wrapping());
 	EXPECT_EQ(ringBuffer->pop(), 'a');
 	EXPECT_EQ(ringBuffer->pop(), '\0');
 }
@@ -61,7 +67,10 @@ TEST_F(RingBufferTest, FillIt)
 	ringBuffer->push('6');
 	ringBuffer->push('7');
 	ringBuffer->push('8');
+	EXPECT_FALSE(ringBuffer->empty());
+	EXPECT_TRUE(ringBuffer->wrapping());
 	EXPECT_EQ(ringBuffer->pop(), '1');
+	EXPECT_FALSE(ringBuffer->wrapping());
 	EXPECT_EQ(ringBuffer->pop(), '2');
 	EXPECT_EQ(ringBuffer->pop(), '3');
 	EXPECT_EQ(ringBuffer->pop(), '4');
@@ -70,6 +79,8 @@ TEST_F(RingBufferTest, FillIt)
 	EXPECT_EQ(ringBuffer->pop(), '7');
 	EXPECT_EQ(ringBuffer->pop(), '8');
 	EXPECT_EQ(ringBuffer->pop(), '\0');
+	EXPECT_TRUE(ringBuffer->empty());
+	EXPECT_FALSE(ringBuffer->wrapping());
 }
 
 TEST_F(RingBufferTest, WrapIt)
@@ -84,7 +95,10 @@ TEST_F(RingBufferTest, WrapIt)
 	ringBuffer->push('8');
 	ringBuffer->push('9');
 	ringBuffer->push('a');
+	EXPECT_FALSE(ringBuffer->empty());
+	EXPECT_TRUE(ringBuffer->wrapping());
 	EXPECT_EQ(ringBuffer->pop(), '3');
+	EXPECT_FALSE(ringBuffer->wrapping());
 	EXPECT_EQ(ringBuffer->pop(), '4');
 	EXPECT_EQ(ringBuffer->pop(), '5');
 	EXPECT_EQ(ringBuffer->pop(), '6');
@@ -93,6 +107,8 @@ TEST_F(RingBufferTest, WrapIt)
 	EXPECT_EQ(ringBuffer->pop(), '9');
 	EXPECT_EQ(ringBuffer->pop(), 'a');
 	EXPECT_EQ(ringBuffer->pop(), '\0');
+	EXPECT_TRUE(ringBuffer->empty());
+	EXPECT_FALSE(ringBuffer->wrapping());
 }
 
 
@@ -109,6 +125,8 @@ TEST_F(RingBufferTest, Oscillate)
 	ringBuffer->push('7');
 	EXPECT_EQ(ringBuffer->pop(), '7');
 	EXPECT_EQ(ringBuffer->pop(), '\0');
+	EXPECT_TRUE(ringBuffer->empty());
+	EXPECT_FALSE(ringBuffer->wrapping());
 }
 
 TEST_F(RingBufferTest, Clear)
@@ -116,8 +134,19 @@ TEST_F(RingBufferTest, Clear)
 	ringBuffer->push('3');
 	ringBuffer->clear();
 	EXPECT_EQ(ringBuffer->pop(), '\0');
+	EXPECT_TRUE(ringBuffer->empty());
+	EXPECT_FALSE(ringBuffer->wrapping());
 }
 
-
+TEST_F(RingBufferTest, ZeroSizedBuffer) {
+	delete ringBuffer; // want this special one, with a zero size, not the default one.
+	ringBuffer = new RingBuffer<char>(memory, 0, '\0');
+	EXPECT_TRUE(ringBuffer->empty());
+	EXPECT_TRUE(ringBuffer->wrapping());
+	ringBuffer->push('a');
+	EXPECT_TRUE(ringBuffer->empty());
+	EXPECT_TRUE(ringBuffer->wrapping());
+	EXPECT_EQ(ringBuffer->pop(), '\0');
+}
 
 

@@ -24,7 +24,7 @@ add_library(parachutedev STATIC log.h logbase.h logbase.cpp misc.h misc.cpp hexd
         "${platform_sources}"
         linkfactory.h linkfactory.cpp constants.h emuquery.h memloc.h platformdetection.h types.h
         nulllink.cpp nulllink.h
-        ringbuffer.cpp ringbuffer.h
+        ringbuffer.h # is templated, so only a header
         asynclink.h sync.h
         gpioasynclink.h gpioasynclink.cpp
         inmemorylink.h inmemorylink.cpp
