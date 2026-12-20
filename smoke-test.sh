@@ -25,7 +25,8 @@ then
     echo "No emuserver found"
     exit 1
 fi
-timeout -k "$KILL_GRACE" "$TIME_LIMIT" ${EMUSERVER} -x IServer/client-examples/hello-world-secondary-iserver/hello.bin \
+EMUOPTIONS=-dr -di -dL -dM -x -ld
+timeout -k "$KILL_GRACE" "$TIME_LIMIT" ${EMUSERVER} ${EMUOPTIONS} IServer/client-examples/hello-world-secondary-iserver/hello.bin \
     </dev/null >"$tmp/actual" 2>&1
 status=$?
 
