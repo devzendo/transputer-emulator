@@ -46,7 +46,7 @@ public:
 protected:
 
     void SetUp() override {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("SetUp start");
 
         logDebug("Setup complete");
@@ -162,7 +162,7 @@ public:
     }
 protected:
     void SetUp() override {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("SetUp start");
 
         TxRxPin &pairA = pair.pairA();
@@ -370,7 +370,7 @@ public:
     }
 protected:
     void SetUp() override {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("SetUp start");
 
         linkA = new GPIOAsyncLink(0, false, pin);
@@ -428,7 +428,7 @@ class TxRxPinTest : public ::testing::Test {
 protected:
 
     void SetUp() override {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("SetUp start");
 
         logDebug("Setup complete");
@@ -520,7 +520,7 @@ public:
 protected:
 
     void SetUp() override {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("SetUp start");
         logDebug("Setup complete");
         logFlush();
@@ -795,7 +795,7 @@ class DataAckSenderTest : public ::testing::Test, SenderToLink {
 protected:
 
     void SetUp() override {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("SetUp start");
         TxRxPin & pairA = m_pair.pairA();
         TxRxPin & pairB = m_pair.pairB();
@@ -1576,7 +1576,7 @@ class DataAckReceiverTest : public ::testing::Test, ReceiverToSender, ReceiverTo
 protected:
 
     void SetUp() override {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("SetUp start");
         m_receiver = new DataAckReceiver(0);
         m_receiver->registerReceiverToLink(*this); // dereference this to get a reference

@@ -170,7 +170,7 @@ LinkPair * FactoryFifo() {
 class ClockingFixture: public LinkPairFixture {
 public:
     ClockingFixture() : LinkPairFixture(), clock(-1, linkClocker) {
-        setLogLevel(LOGLEVEL_DEBUG);
+        // setLogLevel(LOGLEVEL_DEBUG);
         logDebug("In the ClockingFixture constructor");
 
         TxRxPin &pairA = pair.pairA();
@@ -223,7 +223,7 @@ public:
 
 
 LinkPair * FactoryGPIOAsyncLink() {
-    setLogLevel(LOGLEVEL_DEBUG);
+    // setLogLevel(LOGLEVEL_DEBUG);
     logDebug("Starting FactoryGPIOAsyncLink. Fixture...");
     auto * fixture = new ClockingFixture();
     logDebug("Starting FactoryGPIOAsyncLink. LinkPair...");
