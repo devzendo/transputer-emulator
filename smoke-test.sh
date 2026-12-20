@@ -26,7 +26,7 @@ then
     exit 1
 fi
 EMUOPTIONS="-dr -di -dL -dM -x -ld"
-timeout -k "$KILL_GRACE" "$TIME_LIMIT" ${EMUSERVER} "${EMUOPTIONS}" IServer/client-examples/hello-world-secondary-iserver/hello.bin \
+timeout -k "$KILL_GRACE" "$TIME_LIMIT" ${EMUSERVER} ${EMUOPTIONS} IServer/client-examples/hello-world-secondary-iserver/hello.bin \
     </dev/null >"$tmp/actual" 2>&1
 status=$?
 
