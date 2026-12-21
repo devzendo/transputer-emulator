@@ -35,6 +35,7 @@ protected:
 
         mStubLink = new StubLink(0, false);
         mStubLink->setDebug(true);
+        mStubLink->initialise();
         logDebug("Setup complete");
         logFlush();
     }
