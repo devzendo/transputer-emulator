@@ -167,15 +167,16 @@ endif() # NOT(EMBEDDED)
 
 ########################################################################################################################
 
-IF (UNIX AND NOT(PICO))
+# Knock out the sanitizers for the release
+#IF (UNIX AND NOT(PICO))
     # For Linux 6.8.0 you may need to work around thread sanitiser reporting an unexpected memory mapping, by creating
     # /etc/sysctl.d/10-thread-sanitiser.conf containing
     # vm.mmap_rnd_bits=28
     # and rebooting.
-    include(${CMAKE_SOURCE_DIR}/sanitizers.cmake)
+#    include(${CMAKE_SOURCE_DIR}/sanitizers.cmake)
     # thread and address sanitizers are available
-    add_sanitizer_support(thread)
-ENDIF (UNIX AND NOT(PICO))
+#    add_sanitizer_support(thread)
+#ENDIF (UNIX AND NOT(PICO))
 
 ########################################################################################################################
 

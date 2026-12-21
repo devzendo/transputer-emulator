@@ -420,10 +420,6 @@ TEST_P(LinkPairTest, WriteAvailabilityGoingTrueTransition) {
 // readAvailable(). A subsequent read of a byte would return that.
 TEST_P(LinkPairTest, ReadAvailabilityGoingTrueTransition) {
     EXPECT_EQ(cpuLink->readAvailable(), false); // reiterate for clarity
-#if defined(PLATFORM_WINDOWS)
-    // NamedPipeLink availability API is not written, and this test times out. Knock it out until the release when
-    // it gets implemented.
-#else
     logDebug("ReadAvailabilityGoingTrueTransition start, writing byte");
     serverLink->writeByte(69);
     logDebug("Checking read availability");
@@ -432,7 +428,6 @@ TEST_P(LinkPairTest, ReadAvailabilityGoingTrueTransition) {
     logDebug("Reading from link, should not block as there's data");
     EXPECT_EQ(cpuLink->readByte(), 69);
     EXPECT_EQ(cpuLink->readAvailable(), false); // now we're done.
-#endif
 }
 
 /*
